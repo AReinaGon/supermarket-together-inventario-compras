@@ -1,6 +1,6 @@
-﻿Instala la misma version 0.4.0 en anfitrion e invitados con el juego cerrado.
+﻿Instala la misma version 0.4.1 en anfitrion e invitados con el juego cerrado.
 Reinicia el juego en ambos PCs. El anfitrion abre su partida y el invitado se une.
 La nueva seccion Inventario y compras y la lista compartida aparecen en ambos.
 La compra se confirma expresamente desde Productos.
-La carga de 0.4.0 requiere un anfitrion 0.4.0: no mezclar con 0.3.0.
+La carga de 0.4.1 requiere un anfitrion 0.4.1: no mezclar con 0.3.0.
 Las funciones nuevas necesitan probarse con los dos PCs conectados.

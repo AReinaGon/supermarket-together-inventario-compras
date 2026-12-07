@@ -28,6 +28,7 @@ namespace InventarioCompras
         private int progressUnits = -1, progressCount = -1;
         private float lastProgress;
         private bool releasing;
+        private string restoredFrom;
         private static readonly MethodInfo FreeStorage = AccessTools.Method(typeof(NPC_Manager), "GetFreeStorageContainer");
         private static readonly MethodInfo Unequip = AccessTools.Method(typeof(NPC_Manager), "UnequipBox");
 
@@ -35,7 +36,7 @@ namespace InventarioCompras
         internal bool HasCargo => Batch.Count > 0 || emptyProducts.Count > 0 || (npc && npc.equippedItem == 1 && ValidProduct(npc.boxProductID));
         private void OnDestroy()
         {
-            try { if (NetworkServer.active && GameData.Instance) FlushExtras(); }
+            try { if (NetworkServer.active && GameData.Instance && !GameData.Instance.savedAndQuitted && !EmployeeCargoPersistence.Quitting) FlushExtras(); }
             catch (Exception ex) { Plugin.Log.LogError("No se pudo devolver carga extra: " + ex); }
             Carriers.Remove(this);
         }
@@ -357,6 +358,43 @@ namespace InventarioCompras
             return units;
         }
 
+        internal EmployeeCargoRecord Capture(int slot)
+        {
+            var active = npc.equippedItem == 1 && ValidProduct(npc.boxProductID) ? new CargoBox(npc.boxProductID, Math.Max(0, npc.boxNumberOfProducts), 0) : null;
+            return EmployeeCargoRecord.Capture(slot, npc.NPCID, npc.NPCName, npc.taskPriority, npc.state, active, Batch.Boxes, emptyProducts);
+        }
+
+        internal void Restore(EmployeeCargoRecord record, string saveId)
+        {
+            string token = saveId + ":" + record.Slot;
+            if (restoredFrom == token) return;
+            if (HasCargo) throw new InvalidOperationException("El empleado ya tiene otra carga; se conserva el guardado pendiente.");
+            var boxes = record.AllBoxes.ToList();
+            if (boxes.Count == 0) { restoredFrom = token; return; }
+            foreach (var box in boxes)
+                if (!ValidProduct(box.Product) || box.Units > ProductListing.Instance.productsData[box.Product].maxItemsPerBox)
+                    throw new InvalidOperationException("El producto guardado no es válido en esta versión.");
+            var agent = npc.GetComponent<NavMeshAgent>();
+            if (!agent || !agent.enabled || !agent.isOnNavMesh) throw new InvalidOperationException("El empleado todavía no está en la zona navegable.");
+            var active = boxes.FirstOrDefault(b => b.Units > 0) ?? boxes[0];
+            boxes.Remove(active);
+            var next = boxes.Where(box => box.Units > 0).ToList();
+            var empties = boxes.Where(box => box.Units == 0).Select(box => box.Product).ToList();
+            npc.StopCoroutinesFromManager();
+            Batch.ReplaceForRestore(next); emptyProducts.Clear(); emptyProducts.AddRange(empties); Batch.Role = npc.taskPriority;
+            restoredFrom = token; // Ownership is now in this component, even if a visual RPC fails.
+            npc.NetworkboxProductID = active.Product; npc.NetworkboxNumberOfProducts = active.Units;
+            npc.EquipNPCItem(1); agent.ResetPath(); lastProgress = Time.unscaledTime; progressCount = -1;
+            if (npc.taskPriority != 2 && npc.taskPriority != 3) { npc.state = 0; ReleaseAll("tarea cambiada al cargar", true); return; }
+            if (active.Units == 0) { npc.state = npc.taskPriority == 3 ? 6 : 5; return; }
+            if (npc.taskPriority == 3) { npc.state = 18; return; }
+            var destination = ShelfDestination(NPC_Manager.Instance, active.Product, npc.transform.position);
+            if (destination == null) { npc.state = 5; return; }
+            npc.productAvailableArray = new[] { destination[0], destination[1], 0, 0, active.Product, active.Product };
+            agent.SetDestination(NPC_Manager.Instance.shelvesOBJ.transform.GetChild(destination[0]).GetComponent<Data_Container>().standSpot.position);
+            npc.state = 3;
+        }
+
         internal static void FlushAll(bool includeActive)
         {
             if (!NetworkServer.active || !NPC_Manager.Instance) return;
@@ -383,11 +421,16 @@ namespace InventarioCompras
         internal static IEnumerator DuringSave(IEnumerator routine)
         {
             if (!NetworkServer.active) { while (routine.MoveNext()) yield return routine.Current; yield break; }
+            bool outer = SaveDepth == 0, playersPrepared = false;
             SaveDepth++;
             try
             {
-                FlushAll(true);
-                yield return PlayerCargo.PrepareSave();
+                if (outer)
+                {
+                    EmployeeCargoPersistence.BeginSave();
+                    playersPrepared = true;
+                    yield return PlayerCargo.PrepareSave();
+                }
                 while (routine.MoveNext()) yield return routine.Current;
             }
             finally
@@ -395,8 +438,13 @@ namespace InventarioCompras
                 try { (routine as IDisposable)?.Dispose(); }
                 finally
                 {
-                    try { PlayerCargo.EndSave(); }
-                    finally { SaveDepth--; }
+                    try { if (outer && playersPrepared) PlayerCargo.EndSave(); }
+                    finally
+                    {
+                        if (outer) EmployeeCargoPersistence.EndSave(); SaveDepth--;
+                        if (outer && NPC_Manager.Instance && GameData.Instance && !GameData.Instance.savedAndQuitted)
+                            AccessTools.Method(typeof(NPC_Manager), "AssignEmployeesPriorities").Invoke(NPC_Manager.Instance, null);
+                    }
                 }
             }
         }
@@ -413,6 +461,7 @@ namespace InventarioCompras
             if (!NetworkServer.active || !__instance.employeeParentOBJ || employeeIndex < 0 || employeeIndex >= __instance.employeeParentOBJ.transform.childCount) return true;
             var npc = __instance.employeeParentOBJ.transform.GetChild(employeeIndex).GetComponent<NPC_Info>();
             if (!npc) return true;
+            if (EmployeeCargoPersistence.Restoring && (npc.taskPriority == 0 || npc.taskPriority == 2 || npc.taskPriority == 3)) return false;
             var cargo = EmployeeCargo.Track(npc);
             if (cargo && CargoState.MustReleaseBeforeIdle(npc.taskPriority, npc.state, cargo.Batch.Role, npc.employeeDismissed, __instance.employeesOnRiot)) cargo.ReleaseAll("antes de descansar o cambiar de tarea", false);
             if (EmployeeCargo.Saving && !npc.employeeDismissed && (npc.taskPriority == 2 || npc.taskPriority == 3)) return false;

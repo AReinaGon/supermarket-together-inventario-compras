@@ -1,22 +1,30 @@
 # Inventario y compras · Supermarket Together
 
-**[Descargar e instalar 0.4.0 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.4.0/InventarioCompras-0.4.0-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.4.0)
+**[Descargar e instalar 0.4.1 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.4.1/InventarioCompras-0.4.1-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.4.1)
 
 Extrae el ZIP, guarda y cierra el juego, y ejecuta **Instalar.cmd**. El instalador localiza Steam, respalda las partidas locales y prepara BepInEx si hace falta. Después reinicia el juego. **Anfitrión e invitados deben instalar la misma versión.**
 
-Incluye pizarra de métricas para invitados, lista de compra compartida, carga de hasta seis cajas y descarga de empleados antes del descanso o cambio de trabajo. **0.4.0 es experimental: compila y pasa pruebas de lógica, pero falta probar sus cambios en una partida real de dos PCs.**
+Incluye pizarra de métricas para invitados, lista de compra compartida, carga de hasta seis cajas y descarga de empleados antes del descanso o cambio de trabajo. **0.4.1 es experimental: compila y pasa pruebas de lógica, pero falta probar sus cambios en una partida real de dos PCs.**
 
-Consulta **EMPIEZA-AQUI.txt** para instalar o **PEGAR-EN-CHATGPT.txt** para pedir ayuda. Las huellas están en manifest.json y en [SHA256SUMS.txt](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.4.0/SHA256SUMS.txt).
+Consulta **EMPIEZA-AQUI.txt** para instalar o **PEGAR-EN-CHATGPT.txt** para pedir ayuda. Las huellas están en manifest.json y en [SHA256SUMS.txt](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.4.1/SHA256SUMS.txt).
 
 El repositorio y el ZIP contienen el mod, sus fuentes y el instalador. BepInEx se descarga desde su repositorio oficial; las DLL del juego no se redistribuyen.
 
 ---
 
-# Inventario y compras 0.4.0 · Supermarket Together
+# Inventario y compras 0.4.1 · Supermarket Together
 
 Experimental, Windows x64, BepInEx 5.4.23.6, preparado para el build 26817640. Anfitrión e invitados necesitan esta misma versión y reiniciar el juego.
 
-## Pizarra para anfitrión e invitados
+## Correcciones 0.4.1: cajas de empleados
++
++- Se conserva un solo modelo visual de caja al cambiar de producto. Al desequipar, se retiran todos los modelos antiguos inmediatamente, antes de su destrucción diferida.
++- La carga de los empleados se guarda en una clave propia dentro de la partida nativa y vuelve a su empleado al cargar. El guardado ya no convierte esas cajas en cajas sueltas en el suelo.
++- Se excluyen del inventario del empleado las cajas que ya había entregado al almacén; la recuperación de una misma entrada es idempotente.
++- Los cambios de trabajo esperan al final del guardado y se protege el despido para no soltar y guardar a la vez la misma carga.
++- Las cajas reales que una versión anterior ya guardó en el suelo conservan su mercancía: no se borran ni se intentan identificar por posición o producto.
++
++## Pizarra para anfitrión e invitados
 
 La sección **Inventario y compras** aparece también a los invitados en la pizarra del juego. El anfitrión envía las existencias, capacidad de estantes, almacén, ventas históricas, cobertura y mercancía pendiente de su propia partida. El invitado no necesita copiar ni tener los archivos de guardado del anfitrión. Los datos se actualizan aproximadamente cada dos segundos.
 
@@ -37,7 +45,7 @@ No se usan F6 ni F7. La tecla se elige entre Q, R, Z, X, C, T, V, G y B, excluye
 
 Caminar y mirar permanecen disponibles durante la confirmación de un cambio de caja. Las acciones de la mano esperan brevemente al anfitrión. Las cajas vacías se conservan para reciclarlas. La animación nativa muestra una caja activa, no una pila física de seis.
 
-Anfitrión e invitada deben actualizar juntos: la carga de 0.4.0 no negocia con 0.3.0.
+Anfitrión e invitada deben actualizar juntos: la carga de 0.4.1 no negocia con 0.3.0.
 
 ## Empleados: descarga antes de descansar o cambiar de tarea
 
@@ -67,15 +75,15 @@ En BepInEx/config/antonio.supermarkettogether.inventariocompras.cfg:
 - Empleados: TransporteMultiple, MaximoCajas (1–6), RadioRecogida.
 - Jugadores: TransporteMultiple y SelectorCarga. None elige automáticamente una tecla cercana libre. No se aceptan las antiguas teclas F6/F7 como selector.
 
-El guardado materializa la carga adicional en cajas normales. La carga de los jugadores se restaura al terminar si las cajas siguen intactas; al cargar una partida aparecen las cajas normales guardadas. Si se desconecta un invitado, se dejan sus cajas guardadas cerca de su última posición. El límite nativo de 250 cajas del autoguardado se amplía para incluir toda la carga materializada.
+La carga de empleados se conserva como datos dentro del guardado nativo, sin soltarla durante el guardado. Se restaura una sola vez cuando ya están cargados el almacén, las tareas y los empleados. Si el empleado original ya no existe, la mercancía se recupera una sola vez en la zona de empleados. Esta carga necesita el mod para estar disponible. La carga de jugadores mantiene el mecanismo anterior de materialización temporal y restauración. Si se desconecta un invitado, se dejan sus cajas guardadas cerca de su última posición. El límite nativo de 250 cajas del autoguardado se amplía para incluir toda la carga materializada.
 
 Para desactivar: cierra el juego y ejecuta **Desactivar.cmd**. Conserva partidas, BepInEx y configuración. Registro: BepInEx/LogOutput.log.
 
 ## Validación
 
-Compila contra las DLL locales con cero errores y advertencias. Pasan **26.200 comprobaciones de lógica y mensajes**: conservación de unidades, capacidad, recogida encadenada, selección, presupuestos, propuestas repetidas, datos reales de historial en modo lectura, fragmentación de métricas, codec Mirror real, revisión de compra compartida y conflictos de ajustes.
+Compila contra las DLL locales con cero errores y advertencias. Pasan **26.311 comprobaciones de lógica y mensajes**: conservación de unidades, capacidad, recogida encadenada, selección, presupuestos, propuestas repetidas, datos reales de historial en modo lectura, fragmentación de métricas, codec Mirror real, revisión de compra compartida y conflictos de ajustes.
 
-En las versiones anteriores se probaron los pedidos y la carga; una invitada confirmó la carga de 0.3.0. El registro confirma empleados transportando varias cajas. **Las funciones de 0.4.0 aún requieren una prueba real con los dos PCs conectados**, incluidos la pizarra compartida, el guardado y la descarga de empleados. Las pruebas de lógica no sustituyen esa prueba.
+En las versiones anteriores se probaron los pedidos y la carga; una invitada confirmó la carga de 0.3.0. El registro confirma empleados transportando varias cajas. **Las funciones de 0.4.1 aún requieren una prueba real con los dos PCs conectados**, incluidos la pizarra compartida, el guardado y la descarga de empleados. Las pruebas de lógica no sustituyen esa prueba.
 
 Prueba recomendada: entrar ambos; comprobar mismo stock y lista; añadir una propuesta una vez; confirmar desde uno y comprobar el descuento en ambos; recoger dos cajas, descargar y cambiar de empleado a Descanso. Después guardar y recargar.
 

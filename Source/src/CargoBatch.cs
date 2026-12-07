@@ -35,6 +35,12 @@ namespace InventarioCompras
             boxes.Add(box); return true;
         }
         public void Remove(CargoBox box) => boxes.Remove(box);
+        public void ReplaceForRestore(IEnumerable<CargoBox> restored)
+        {
+            var next = restored.ToList();
+            if (next.Count > 5 || next.Any(box => box == null || box.Product < 0 || box.Units <= 0)) throw new ArgumentException("Carga restaurada no válida.");
+            boxes.Clear(); boxes.AddRange(next.Select((box, i) => new CargoBox(box.Product, box.Units, -i - 1)));
+        }
         public long UnitsFor(int product) => boxes.Where(b => b.Product == product).Sum(b => (long)b.Units);
         public void TransferFirst(Action<CargoBox> destination)
         {

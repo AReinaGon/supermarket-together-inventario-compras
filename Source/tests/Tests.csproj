@@ -15,6 +15,7 @@
     <Compile Include="..\src\PlayerCargoMessages.cs" Link="PlayerCargoMessages.cs" />
     <Compile Include="..\src\CargoSelection.cs" Link="CargoSelection.cs" />
     <Compile Include="..\src\BoardWire.cs" Link="BoardWire.cs" />
+    <Compile Include="..\src\CargoPersistenceModel.cs" Link="CargoPersistenceModel.cs" />
     <Compile Include="Program.cs" />
     <Reference Include="Newtonsoft.Json"><HintPath>$(GameDir)\Supermarket Together_Data\Managed\Newtonsoft.Json.dll</HintPath></Reference>
     <Reference Include="Mirror"><HintPath>$(GameDir)\Supermarket Together_Data\Managed\Mirror.dll</HintPath></Reference>

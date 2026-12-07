@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace InventarioCompras
 {
-    [BepInPlugin("antonio.supermarkettogether.inventariocompras", "Inventario y compras", "0.4.0")]
+    [BepInPlugin("antonio.supermarkettogether.inventariocompras", "Inventario y compras", "0.4.1")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -32,10 +32,11 @@ namespace InventarioCompras
             CargoSelectorKey = Config.Bind("Jugadores", "SelectorCarga", KeyCode.None, "None elige una tecla libre cerca de WASD. Pulsar cambia de caja; mantener abre el selector. Una tecla ya asignada en el juego no se usa.");
             gameObject.AddComponent<PlayerCargo>();
             bridge = new GameBridge();
+            gameObject.AddComponent<EmployeeCargoPersistence>();
             gameObject.AddComponent<SharedBoard>().Initialize(this, bridge);
             patches = new Harmony("antonio.supermarkettogether.inventariocompras");
             patches.PatchAll(typeof(Plugin).Assembly);
-            Logger.LogInfo("Inventario y compras 0.4.0: pizarra y pedidos compartidos; recogida encadenada y seleccion de cajas cercana a WASD.");
+            Logger.LogInfo("Inventario y compras 0.4.1: modelo unico por empleado y carga persistente sin soltarla al guardar.");
         }
 
         private void Update()
@@ -61,7 +62,7 @@ namespace InventarioCompras
 
         private void OnDestroy()
         {
-            try { EmployeeCargo.FlushAll(true); }
+            try { if (!EmployeeCargoPersistence.Quitting && GameData.Instance && !GameData.Instance.savedAndQuitted) EmployeeCargo.FlushAll(true); }
             catch (Exception ex) { Logger.LogError("No se pudo devolver carga al cerrar el mod: " + ex); }
             panel?.Dispose(); patches?.UnpatchSelf();
         }

@@ -1,7 +1,7 @@
-﻿INSTALAR INVENTARIO Y COMPRAS 0.4.0
+﻿INSTALAR INVENTARIO Y COMPRAS 0.4.1
 Supermarket Together - Windows x64 - Steam
 
-1. Descarga InventarioCompras-0.4.0-Windows.zip desde la pagina de la version.
+1. Descarga InventarioCompras-0.4.1-Windows.zip desde la pagina de la version.
 2. Usa Extraer todo y abre la carpeta extraida.
 3. Guarda y cierra Supermarket Together.
 4. Ejecuta Instalar.cmd. Espera al mensaje Instalacion completada.
@@ -25,4 +25,4 @@ El instalador crea una copia de TUS partidas y mods anteriores en Backups.
 Si falta BepInEx, descarga la version oficial fijada y comprueba su SHA256.
 Registro para diagnostico: carpeta del juego/BepInEx/LogOutput.log.
 
-Experimental: las funciones nuevas de 0.4.0 necesitan prueba dentro de una partida.
+Experimental: las funciones nuevas de 0.4.1 necesitan prueba dentro de una partida.

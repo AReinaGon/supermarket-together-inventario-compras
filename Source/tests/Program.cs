@@ -97,6 +97,39 @@ static class Tests
         Check(CargoState.MustReleaseBeforeIdle(2, 4, 2, true, false) && CargoState.MustReleaseBeforeIdle(3, 3, 3, false, true), "dismissal and riot release current and stored cargo");
         Check(!CargoState.MustReleaseBeforeIdle(2, -1, 2, false, false) && !CargoState.MustReleaseBeforeIdle(3, -1, 3, false, false), "ordinary short placement and merging waits do not drop goods");
         Check(!CargoState.MustReleaseBeforeIdle(3, 18, 3, false, false) && !CargoState.MustReleaseBeforeIdle(2, 3, 2, false, false), "productive warehouse and restocking trips keep their load");
+        var visualChildren = new List<object>(); var deferredDestroyed = new List<object>();
+        for (int change = 0; change < 100; change++)
+        {
+            var keep = change % 4 == 0 ? null : visualChildren.FirstOrDefault();
+            HeldVisualSlot.Clean(visualChildren, keep, child => { visualChildren.Remove(child); deferredDestroyed.Add(child); });
+            if (keep == null) visualChildren.Add(new object());
+            Check(visualChildren.Count == 1, "repeated employee equipment updates own exactly one held model before deferred destroys run");
+        }
+        visualChildren.Add(new object()); visualChildren.Add(new object());
+        HeldVisualSlot.Clean(visualChildren, null, child => { visualChildren.Remove(child); deferredDestroyed.Add(child); });
+        Check(visualChildren.Count == 0 && deferredDestroyed.Count > 1, "unequip detaches every old model immediately, including existing stacked ghosts");
+        var liveBox = new CargoBox(2, 13, 11);
+        var savedEmployee = EmployeeCargoRecord.Capture(4, 17, "Empleado de prueba", 3, 18, liveBox,
+            new[] { new CargoBox(4, 9, 12), new CargoBox(2, 7, 13) }, new[] { 1, 5 });
+        liveBox.Units = 0;
+        Check(savedEmployee.Active.Units == 13 && savedEmployee.AllBoxes.Count() == 5 && savedEmployee.AllBoxes.Sum(b => b.Units) == 29, "save snapshot copies active, additional and empty boxes without changing or spawning live cargo");
+        var cargoDoc = new EmployeeCargoDocument { Employees = new List<EmployeeCargoRecord> { savedEmployee } };
+        var cargoRoundTrip = Newtonsoft.Json.JsonConvert.DeserializeObject<EmployeeCargoDocument>(Newtonsoft.Json.JsonConvert.SerializeObject(cargoDoc));
+        cargoRoundTrip.Validate();
+        Check(cargoRoundTrip.Id == cargoDoc.Id && cargoRoundTrip.Employees[0].Slot == 4 && cargoRoundTrip.Employees[0].NpcId == 17 && cargoRoundTrip.Employees[0].AllBoxes.Sum(b => b.Units) == 29, "employee cargo survives native-cache JSON payload with stable owner and exact quantities");
+        var deliveredSnapshot = EmployeeCargoRecord.Capture(0, 1, "Empleado", 3, 5, new CargoBox(0, 50, 0), new[] { new CargoBox(1, 8, 1) }, new[] { 2 });
+        Check(deliveredSnapshot.Active == null && deliveredSnapshot.AllBoxes.Sum(b => b.Units) == 8, "warehouse delivery cleanup does not save another copy of already placed goods");
+        deliveredSnapshot = EmployeeCargoRecord.Capture(0, 1, "Empleado", 2, 6, new CargoBox(0, 50, 0), new[] { new CargoBox(1, 8, 1) }, Array.Empty<int>());
+        Check(deliveredSnapshot.Active == null && deliveredSnapshot.AllBoxes.Count() == 1, "restocker delivery cleanup likewise excludes the already stored active box");
+        var restoreLedger = new CargoRestoreLedger(); int restoreCalls = 0;
+        Check(restoreLedger.RestoreOnce(cargoDoc.Id, 4, () => restoreCalls++) && !restoreLedger.RestoreOnce(cargoDoc.Id, 4, () => restoreCalls++) && restoreCalls == 1, "repeated native cache reads cannot restore the same employee twice");
+        try { restoreLedger.RestoreOnce(cargoDoc.Id, 5, () => throw new InvalidOperationException("employee not spawned")); } catch (InvalidOperationException) { }
+        Check(restoreLedger.RestoreOnce(cargoDoc.Id, 5, () => restoreCalls++) && restoreCalls == 2, "failed restoration can retry once the employee is ready");
+        Check(new CargoRestoreLedger().RestoreOnce(cargoDoc.Id, 4, () => restoreCalls++), "a genuine new game load may restore the same saved document again");
+        var restoredBatch = new CargoBatch(); restoredBatch.ReplaceForRestore(new[] { new CargoBox(1, 3, 1), new CargoBox(1, 2, 1) });
+        Check(restoredBatch.Count == 2 && restoredBatch.UnitsFor(1) == 5, "restored physical source ids do not collapse distinct same-product boxes");
+        try { restoredBatch.ReplaceForRestore(Enumerable.Range(0, 6).Select(i => new CargoBox(i, 2, i))); Check(false, "reject oversized restored batch"); } catch (ArgumentException) { Check(restoredBatch.Count == 2 && restoredBatch.UnitsFor(1) == 5, "invalid restoration leaves existing cargo intact"); }
+        try { new EmployeeCargoDocument { Employees = new List<EmployeeCargoRecord> { savedEmployee, savedEmployee } }.Validate(); Check(false, "reject duplicate saved owners"); } catch (ArgumentException) { Check(true, "reject duplicate saved owners"); }
         s = new Settings { Minimum = 2, Target = 4 };
         p = P(stock: 9, sold: 10);
         row = One(p, s);
