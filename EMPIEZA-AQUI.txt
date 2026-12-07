@@ -1,0 +1,28 @@
+﻿INSTALAR INVENTARIO Y COMPRAS 0.4.0
+Supermarket Together - Windows x64 - Steam
+
+1. Descarga InventarioCompras-0.4.0-Windows.zip desde la pagina de la version.
+2. Usa Extraer todo y abre la carpeta extraida.
+3. Guarda y cierra Supermarket Together.
+4. Ejecuta Instalar.cmd. Espera al mensaje Instalacion completada.
+5. El anfitrion y los invitados necesitan esta misma version y reiniciar el juego.
+6. El anfitrion abre su partida; los invitados se unen normalmente.
+
+La seccion Inventario y compras aparece en la pizarra del juego tambien para invitados.
+La lista de compra se comparte entre los PCs con el mod. Preparar una propuesta no compra:
+confirma expresamente el pedido desde Productos.
+
+Para recoger varias cajas sueltas, usa el clic habitual. La rueda cambia de caja.
+El indicador muestra una tecla libre cerca de WASD: pulsar para cambiar o mantener para elegir.
+Al descargar sale la siguiente caja. F6 y F7 no se usan.
+
+Los empleados liberan sus cajas antes del descanso o cambio de tarea. Si se bloquean
+30 segundos sin avanzar con carga, dejan las cajas recuperables y reinician la tarea.
+
+COMPROBAR.cmd revisa el paquete sin instalar.
+Desactivar.cmd desactiva el mod con el juego cerrado.
+El instalador crea una copia de TUS partidas y mods anteriores en Backups.
+Si falta BepInEx, descarga la version oficial fijada y comprueba su SHA256.
+Registro para diagnostico: carpeta del juego/BepInEx/LogOutput.log.
+
+Experimental: las funciones nuevas de 0.4.0 necesitan prueba dentro de una partida.

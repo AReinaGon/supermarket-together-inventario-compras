@@ -1,0 +1,11 @@
+﻿Inventario y compras 0.4.0
+Compilacion: 0 errores, 0 advertencias.
+Logica y mensajes: 26200 comprobaciones correctas.
+Historial nativo real leido en modo de solo lectura.
+Codec de carga y pizarra probado con la DLL Mirror del juego.
+Simulaciones: capacidad seis, conservacion por producto, recogida y seleccion.
+Revisiones: compra/lista desactualizada, cambios concurrentes de ajustes y sesiones distintas.
+Politica de empleados: descanso, cambio de tarea, despido y huelga; esperas normales conservan la carga.
+Los parches y la pizarra 0.4.0 no se han probado aun ejecutandose en el juego.
+Pendiente: prueba de ambos PCs, compras compartidas, guardado y descarga real de empleados.
+No se han modificado los guardados para preparar este paquete.

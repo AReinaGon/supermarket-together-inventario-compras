@@ -1,0 +1,21 @@
+﻿Quiero instalar Inventario y compras 0.4.0 para Supermarket Together en este PC Windows.
+El anfitrion y los invitados deben usar la misma version. Incluye pizarra de metricas
+para invitados, lista de pedidos compartida, carga de seis cajas y descarga de empleados.
+
+Repositorio: https://github.com/AReinaGon/supermarket-together-inventario-compras
+Descarga: https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.4.0/InventarioCompras-0.4.0-Windows.zip
+
+Si tienes acceso local, localiza el ZIP extraido, lee Install.ps1 y comprueba primero:
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File "RUTA_REAL\Install.ps1" -CheckOnly
+
+Con el juego cerrado, ejecuta el mismo script sin -CheckOnly para instalar.
+Si esta abierto, pideme guardar y cerrarlo; no lo cierres a la fuerza.
+El instalador localiza Steam, verifica la DLL, hace copia de las partidas y mods de este
+PC y obtiene BepInEx oficial si hace falta. No se copian partidas del anfitrion.
+Si no dispones de herramientas locales, guiame para ejecutar Instalar.cmd.
+
+Verifica el mensaje Loading [Inventario y compras 0.4.0] en BepInEx/LogOutput.log al abrir.
+Comprueba que el anfitrion tambien haya actualizado y reiniciado antes de unirnos.
+La rueda cambia cajas; una tecla libre cercana a WASD permite seleccionar. No se usa F6/F7.
+Los pedidos deben confirmarse en Productos. No se compran automaticamente.
+Lee README.md y VALIDACION.txt: las pruebas de logica no validan por si solas el multijugador.

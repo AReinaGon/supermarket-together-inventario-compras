@@ -1,0 +1,11 @@
+**/Backups/
+**/bin/
+**/obj/
+**/test-results/
+**/*.es3
+**/*.log
+**/*.pdb
+.vs/
+.idea/
+.env
+.env.*
