@@ -53,6 +53,20 @@ static class StoreTasksTests
         product = Product(shelf: 1, storage: int.MaxValue);
         product.ShelfCapacity = long.MaxValue;
         check(StoreTasks.For(product, 10).Units == int.MaxValue, "very large shelf capacity cannot overflow a warehouse quantity");
+        var hostProducts=new[]{Product(10,shelf:0,storage:50),Product(11,shelf:20,storage:15),Product(12,shelf:60,storage:20)};
+        var snapshot=new BoardSnapshot { Session="guest-restock",Serial=1,Day=10,Settings=new Settings(),Products=hostProducts,
+            Cart=Array.Empty<CartLine>(),Funds=500,CanManage=false };
+        var received=BoardWire.Decode<BoardResult>(BoardWire.Encode(new BoardResult { Snapshot=snapshot })).Snapshot;
+        var hostTasks=StoreTasks.Replenishment(Planner.Calculate(hostProducts,snapshot.Settings,500,0),10);
+        var guestTasks=StoreTasks.Replenishment(Planner.Calculate(received.Products,received.Settings,received.Funds,0),received.Day);
+        check(!received.CanManage && guestTasks.Count>0 && hostTasks.Select(t=>t.Product.Id+":"+t.Units).SequenceEqual(guestTasks.Select(t=>t.Product.Id+":"+t.Units)),
+            "guest without buying permission receives identical restock advice through the actual board wire codec");
+        hostProducts[0].Shelf+=50; hostProducts[0].Storage=0; snapshot.Serial++;
+        received=BoardWire.Decode<BoardResult>(BoardWire.Encode(new BoardResult { Snapshot=snapshot })).Snapshot;
+        guestTasks=StoreTasks.Replenishment(Planner.Calculate(received.Products,received.Settings,received.Funds,0),received.Day);
+        check(received.Serial==2 && guestTasks.All(t=>t.Product.Id!=10) && guestTasks.Any(t=>t.Product.Id==11),
+            "new host snapshot removes completed guest task while retaining other available work");
+        check(received.Cart.Length==0 && received.Funds==500 && !received.CanManage,"read-only task refresh preserves money, cart and permissions");
 
         var random = new Random(7081206);
         for (int pass = 0; pass < 200; pass++)

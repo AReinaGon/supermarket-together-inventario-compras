@@ -7,9 +7,10 @@ using UnityEngine;
 
 namespace InventarioCompras
 {
-    [BepInPlugin("antonio.supermarkettogether.inventariocompras", "Inventario y compras", "0.9.0")]
+    [BepInPlugin("antonio.supermarkettogether.inventariocompras", "Inventario y compras", ModVersion)]
     public sealed class Plugin : BaseUnityPlugin
     {
+        internal const string ModVersion="0.9.1";
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> CarryEnabled;
         internal static ConfigEntry<int> CarryCapacity;
@@ -41,7 +42,7 @@ namespace InventarioCompras
             gameObject.AddComponent<SharedBoard>().Initialize(this, bridge);
             patches = new Harmony("antonio.supermarkettogether.inventariocompras");
             patches.PatchAll(typeof(Plugin).Assembly);
-            Logger.LogInfo("Inventario y compras 0.9.0: seis huecos fijos con rueda, Q FIFO, pausa en todo el exterior y pose de manos para otros jugadores.");
+            Logger.LogInfo("Inventario y compras "+ModVersion+": reposicion de invitados con actualizacion automatica y aviso de versiones incompatibles.");
         }
 
         private void Update()
@@ -67,6 +68,15 @@ namespace InventarioCompras
                     Logger.LogError("No se pudo actualizar Inventario y compras: " + ex);
                 }
             }
+        }
+
+        private void OnGUI()
+        {
+            var shared=SharedBoard.Instance;
+            if(!shared || !shared.VersionMismatch || bridge==null || !bridge.IsGuest || !GameData.Instance) return;
+            var board=GameData.Instance.GetComponent<ManagerBlackboard>();
+            if(!board || !board.tabsOBJ || !board.tabsOBJ.activeInHierarchy) return;
+            GUI.Box(new Rect(Screen.width*.15f,Screen.height*.17f,Screen.width*.7f,46),shared.VersionHint);
         }
 
         private void OnDestroy()

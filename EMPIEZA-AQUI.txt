@@ -1,9 +1,13 @@
-﻿INSTALAR INVENTARIO Y COMPRAS 0.9.0
+﻿INSTALAR INVENTARIO Y COMPRAS 0.9.1
 
 1. Extrae todo el ZIP.
 2. Guarda y cierra Supermarket Together.
 3. Ejecuta Instalar.cmd y espera Instalacion completada.
-4. Anfitrion e invitados necesitan 0.9.0 y reiniciar.
+4. Anfitrion e invitados necesitan 0.9.1 y reiniciar.
+
+REPOSICION PARA INVITADOS: Que hago ahora pide los datos y se actualiza sola
+si se abrio durante la espera. No requiere permiso de compra para consultar.
+Si aparece aviso de versiones, actualizad ambos a 0.9.1 y reiniciad.
 
 CAJAS: rueda = seis huecos fijos, incluidos vacios; seleccionar uno vacio deja la
 mano libre. Q = siguiente caja en FIFO circular, saltando huecos libres. Si Q esta

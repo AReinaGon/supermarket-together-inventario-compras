@@ -1,6 +1,12 @@
-﻿PRUEBA RAPIDA DE LA 0.9.0
+﻿PRUEBA RAPIDA DE LA 0.9.1
 
 El instalador respalda el mod anterior y las partidas locales antes de copiar.
+
+NUEVO: con ambos PCs actualizados, el invitado abre Que hago ahora. Debe
+recibir la misma reposicion que el anfitrion, incluso sin permiso de compra.
+Si estaba esperando datos, debe actualizarse al recibirlos sin cerrar la ventana.
+Repon un producto mientras esta abierta y comprueba que cambia o desaparece.
+Actualizar no debe modificar dinero, lista de compra ni permisos.
 
 1. Recoge tres cajas distintas y recuerda sus huecos. Usa la rueda en ambos
    sentidos: deben conservar las posiciones. Selecciona un hueco libre: mano vacia.
@@ -12,7 +18,7 @@ El instalador respalda el mod anterior y las partidas locales antes de copiar.
 4. Fumar: prueba delante, detras y a los lados, con la mano libre. La tecla indicada
    (H si esta libre) debe funcionar en el exterior. En un interior cerrado debe
    explicar que salgas. Verifica los porches abiertos y el humo.
-5. Con ambos PCs en 0.9.0, observa al otro jugador: brazo y mano deben acompanar
+5. Con ambos PCs en 0.9.1, observa al otro jugador: brazo y mano deben acompanar
    al porro; la otra mano acerca el mechero al encender. Cancela y coge una caja:
    debe recuperar su gesto normal, sin deformacion persistente ni objetos sobrantes.
 6. Cambia un empleado de Almacenamiento a otra tarea con carga y comprueba la

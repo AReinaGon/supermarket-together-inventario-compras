@@ -1,13 +1,29 @@
-# Inventario y compras 0.9.0 · Supermarket Together
+# Inventario y compras 0.9.1 · Supermarket Together
 
-**[Descargar 0.9.0 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.9.0/InventarioCompras-0.9.0-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.9.0)
+**[Descargar 0.9.1 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.9.1/InventarioCompras-0.9.1-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.9.1)
 
 Extrae el ZIP, guarda y cierra el juego y ejecuta **Instalar.cmd**. El anfitrión y
-los invitados deben instalar **0.9.0** y reiniciar. Windows x64, BepInEx 5.4.23.6,
+los invitados deben instalar **0.9.1** y reiniciar. Windows x64, BepInEx 5.4.23.6,
 build del juego 26817640. Esta entrega es para probar los cambios dentro del juego;
 se ha preparado sin arrancarlo.
 
-## Nuevo: pausa en todo el exterior
+## Corrección: Qué hago ahora para invitados
+
+La ventana de reposición se actualiza mientras permanece abierta. Si al abrirla
+faltan datos del anfitrión, solicita una actualización y deja de mostrar la espera
+cuando llegan, sin tener que cerrar y volver a abrir. Las tareas y las cantidades
+cambian también al reponer durante la consulta.
+
+Consultar esta lista es de solo lectura y no requiere permiso de compra. Actualizar
+los datos no prepara pedidos ni cambia dinero, lista o permisos. Los permisos siguen
+siendo necesarios para las acciones que sí modifican compras y ajustes.
+
+Si las versiones de la pizarra son incompatibles, aparece un aviso dentro de la
+pizarra nativa, incluso cuando la pestaña del mod aún no puede recibir datos. Para
+aplicar todas las correcciones, instala 0.9.1 en ambos PCs y reinicia el juego.
+Las revisiones 0.9.x con el mismo formato de red conservan la compatibilidad.
+
+## Pausa en todo el exterior
 
 La pausa funciona delante, detrás y en los laterales de la tienda. Se reconoce el
 exterior por cielo abierto o un acceso despejado al cielo en porches y tejadillos;
@@ -24,7 +40,7 @@ Se cancela al entrar en un interior cerrado, coger una caja/herramienta, entrar 
 un vehículo, abrir un menú, guardar o desconectarse. Puedes caminar y mirar durante
 la pausa. Las cajas guardadas se conservan; solo hace falta tener libre la mano.
 
-Los otros jugadores con 0.9.0 pueden ver el gesto y el humo. No se guarda en la
+Los otros jugadores con 0.9.1 pueden ver el gesto y el humo. No se guarda en la
 partida. Los objetos y partículas se retiran al terminar. Hay una breve espera
 entre pausas. En la sección `[Pausa]` de la configuración, `Habilitada = true` activa
 la opción y `Tecla = None` selecciona una letra libre automáticamente.
@@ -159,7 +175,7 @@ pruebas propias, sin código ni DLL del juego. BepInEx se descarga desde su repo
 
 ## Validación
 
-Compilación con **0 errores y 0 advertencias**. **244.809 comprobaciones automáticas**
+Compilación con **0 errores y 0 advertencias**. **244.812 comprobaciones automáticas**
 de lógica y mensajes superadas, con secuencias reproducibles: propiedad de cajas,
 cantidades, cajas vacías, fallos de recogida, cargas antiguas, almacén lleno,
 recuperación parcial, guardados aplazados y concurrentes, mensajes antiguos,

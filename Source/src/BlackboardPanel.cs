@@ -30,6 +30,7 @@ namespace InventarioCompras
         private GameObject root;
         private GameObject tabButton;
         private GameObject modal;
+        private RestockDialog restockDialog;
         private Transform previousTab;
         private TMP_Text summary, note, pageLabel, sortLabel, filterLabel, actionExplanation, modeLabel, buySummary, targetSummary, budgetSummary, emptyState, tasksLabel, actionColumn;
         private TMP_InputField search;
@@ -193,6 +194,7 @@ namespace InventarioCompras
         {
             if (!Alive || !root.activeInHierarchy) return;
             Render();
+            if(restockDialog!=null) RefreshRestockDialog();
         }
 
         private void Render()
@@ -267,33 +269,51 @@ namespace InventarioCompras
 
         private void ShowRestockTasks()
         {
-            bool fresh = bridge.Refresh(true);
+            bridge.Refresh(true);
+            Plugin.Log.LogInfo("Reposición abierta: invitado="+bridge.IsGuest+", productos recibidos="+bridge.Rows.Count);
             var body = Modal("Qué hago ahora · reposición");
-            if (!fresh)
+            var dialog=new RestockDialog();
+            dialog.Hint=Text(body, "Hint", "", 24, 53, 970, 26, 15, muted);
+            dialog.Empty=Text(body,"Waiting","",24,120,970,120,19,white);
+            dialog.Empty.textWrappingMode=TextWrappingModes.Normal;
+            for (int i = 0; i < 6; i++)
             {
-                Text(body, "Waiting", "Esperando datos actuales de la tienda. Cierra y vuelve a abrir esta lista en un momento.", 24, 75, 970, 80, 18, white).textWrappingMode = TextWrappingModes.Normal;
-                Button(body, "Volver", 724, 382, 268, 38, CloseModal);
-                return;
-            }
-            var tasks = StoreTasks.Replenishment(bridge.Rows, bridge.Day);
-            Text(body, "Hint", "Mercancía que ya tienes: prioriza estantes vacíos. Las cantidades cambian mientras reponéis.", 24, 53, 970, 26, 15, muted);
-            if (tasks.Count == 0)
-            {
-                Text(body, "Nothing", "No hay productos que puedas reponer desde el almacén ahora.\nPuede que estén llenos o que la mercancía esté en manos, vehículos o por llegar.\nConsulta Detalle o la vista Por comprar si faltan existencias.", 24, 120, 970, 120, 19, white).textWrappingMode = TextWrappingModes.Normal;
-            }
-            for (int i = 0; i < Math.Min(6, tasks.Count); i++)
-            {
-                var task = tasks[i]; int id = task.Product.Id;
+                var row=new RestockDialogRow();
                 float y = 88 + i * 46;
-                Text(body, "Task" + i, (i + 1) + ". " + Escape(task.Product.Name) + " · sacar hasta " + task.Units + " u.", 24, y, 805, 23, 17, task.Priority == RestockPriority.Empty ? new Color(1, .77f, .4f) : white);
-                Text(body, "Reason" + i, task.Reason + " · almacén: " + task.Product.Storage + " u. · en manos: " + task.Product.Carried + " u.", 44, y + 22, 785, 20, 13, muted);
-                Button(body, "Detalle", 850, y + 3, 142, 32, () => ShowProduct(id));
+                row.Title=Text(body,"Task"+i,"",24,y,805,23,17,white);
+                row.Reason=Text(body,"Reason"+i,"",44,y+22,785,20,13,muted);
+                row.Detail=Button(body,"Detalle",850,y+3,142,32,()=>ShowProduct(row.Id));
+                dialog.Rows.Add(row);
             }
             Text(body, "Manual", "Elige las cajas y repón con los controles habituales. Esta lista no compra ni mueve productos.", 24, 365, 970, 22, 14, muted);
-            Button(body, "Ver todos por reponer (" + tasks.Count + ")", 24, 397, 456, 30, () => {
+            dialog.ShowAll=Button(body, "Ver todos por reponer", 24, 397, 456, 30, () => {
                 viewMode = InventoryView.Restock; page = 0; search.text = ""; scroll.verticalNormalizedPosition = 1; CloseModal(); Refresh();
             });
             Button(body, "Volver", 724, 397, 268, 30, CloseModal);
+            restockDialog=dialog; RefreshRestockDialog();
+        }
+        private void RefreshRestockDialog()
+        {
+            if(restockDialog==null || !modal) return;
+            bool fresh=bridge.Refresh();
+            if(!fresh && bridge.IsGuest && SharedBoard.Instance) SharedBoard.Instance.RequestSnapshot();
+            var tasks=fresh?StoreTasks.Replenishment(bridge.Rows,bridge.Day):new List<RestockTask>();
+            restockDialog.Hint.text=fresh?"Mercancía que ya tienes: estantes vacíos primero. Se actualiza mientras reponéis.":"Esperando los datos del anfitrión…";
+            restockDialog.Empty.gameObject.SetActive(!fresh || tasks.Count==0);
+            restockDialog.Empty.text=!fresh?(string.IsNullOrEmpty(bridge.RemoteStatus)?"Esperando datos actuales. Esta ventana se actualizará sola al recibirlos.":bridge.RemoteStatus+"\nEsta ventana se actualizará sola al recibir datos."):
+                "No hay reposición disponible en el almacén ahora.\nPuede que los estantes estén llenos o que falte mercancía.\nLas cajas en manos, vehículos o por llegar se consultan en Detalle.";
+            for(int i=0;i<restockDialog.Rows.Count;i++)
+            {
+                var row=restockDialog.Rows[i]; bool visible=i<tasks.Count;
+                row.Title.gameObject.SetActive(visible); row.Reason.gameObject.SetActive(visible); row.Detail.gameObject.SetActive(visible);
+                if(!visible) continue;
+                var task=tasks[i]; row.Id=task.Product.Id;
+                row.Title.text=(i+1)+". "+Escape(task.Product.Name)+" · sacar hasta "+task.Units+" u.";
+                row.Title.color=task.Priority==RestockPriority.Empty?new Color(1,.77f,.4f):white;
+                row.Reason.text=task.Reason+" · almacén: "+task.Product.Storage+" u. · en manos: "+task.Product.Carried+" u.";
+            }
+            restockDialog.ShowAll.interactable=fresh;
+            restockDialog.ShowAll.GetComponentInChildren<TMP_Text>().text="Ver todos por reponer ("+tasks.Count+")";
         }
 
         private TMP_Text SummaryCard(string label, float x, float y, float width)
@@ -424,7 +444,7 @@ namespace InventarioCompras
             Button(body, "×", 946, 10, 50, 34, CloseModal);
             return body;
         }
-        private void CloseModal() { if (modal) { modal.SetActive(false); UnityEngine.Object.Destroy(modal); } modal = null; }
+        private void CloseModal() { restockDialog=null; if (modal) { modal.SetActive(false); UnityEngine.Object.Destroy(modal); } modal = null; }
 
         private RectTransform Rect(Transform parent, string name, float x, float y, float width, float height)
         {
@@ -498,6 +518,18 @@ namespace InventarioCompras
             public TMP_Text[] Cells;
             public TMP_Text RuleLabel;
             public int Id;
+        }
+        private sealed class RestockDialog
+        {
+            public TMP_Text Hint,Empty;
+            public Button ShowAll;
+            public readonly List<RestockDialogRow> Rows=new List<RestockDialogRow>();
+        }
+        private sealed class RestockDialogRow
+        {
+            public int Id;
+            public TMP_Text Title,Reason;
+            public Button Detail;
         }
     }
 }

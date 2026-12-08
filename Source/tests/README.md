@@ -18,6 +18,13 @@ sobrescriben; debe quedar dentro de una carpeta de pruebas.
 ruta. Se usan las bibliotecas locales de Mirror y Newtonsoft del juego para probar
 la codificación real de los mensajes; no se redistribuyen esas bibliotecas.
 
+## Cobertura añadida en 0.9.1
+
+- Datos de reposición del anfitrión e invitado equivalentes tras la codificación de
+  pizarra real; consulta sin permiso de compra, nuevo stock y tareas completadas.
+- La consulta conserva dinero, lista y permisos. La actualización visual automática
+  de la ventana y el aviso de versiones requieren prueba en el juego.
+
 ## Cobertura añadida en 0.9.0
 
 - Seis huecos fijos, rueda en ambos sentidos, hueco vacío seleccionable y Q FIFO

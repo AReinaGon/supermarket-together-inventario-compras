@@ -15,7 +15,7 @@ namespace InventarioCompras
     {
         internal static PlayerCargo Instance;
         private const string Capability = "InventarioComprasCargo";
-        private const string Protocol = "3:0.9.0";
+        private const string Protocol = "3:0.9.0"; // Wire-compatible 0.9.x patches share this family.
         private readonly Dictionary<int, Peer> peers = new Dictionary<int, Peer>();
         private NetworkConnection clientConnection;
         private bool serverRegistered, clientReady, applying;

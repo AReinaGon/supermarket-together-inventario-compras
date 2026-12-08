@@ -1,16 +1,18 @@
-﻿Quiero instalar Inventario y compras 0.9.0 para Supermarket Together en este PC.
+﻿Quiero instalar Inventario y compras 0.9.1 para Supermarket Together en este PC.
 Repositorio: https://github.com/AReinaGon/supermarket-together-inventario-compras
-Descarga: https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.9.0/InventarioCompras-0.9.0-Windows.zip
-Ambos PCs necesitan 0.9.0 y reiniciar. Rueda selecciona seis huecos, incluidos libres;
+Descarga: https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.9.1/InventarioCompras-0.9.1-Windows.zip
+Ambos PCs necesitan 0.9.1 y reiniciar. Rueda selecciona seis huecos, incluidos libres;
 Q hace FIFO circular entre cajas. Desaparece el boton de guardar y el menu al mantener Q.
 La pausa funciona en todo el exterior y mejora el brazo/mano visto por otros jugadores.
-Se conserva pizarra, reposicion, compras y limites: jugadores seis, almacen tres, otros una.
+Corrige la espera de datos en Que hago ahora para invitados, con actualizacion
+automatica de tareas y aviso de versiones incompatibles. Consultar no requiere
+permiso de compra. Se conserva pizarra, compras y limites de cajas.
 
 Lee Install.ps1. Con acceso local, comprueba primero -CheckOnly y despues instala
 con el juego cerrado. Si esta abierto, espera a que yo guarde y lo cierre; no lo
 cierres a la fuerza. Se respaldan las partidas y mods de este PC. No copies partidas
 del anfitrion. Si no tienes herramientas locales, guiame para ejecutar Instalar.cmd.
 
-Verifica DLL 0.9.0 y SHA256 A2BB4DBE06F40E1D2E6B1A98DB380C98B24BDB370AD739D1ABD571300CA4BC1E.
+Verifica DLL 0.9.1 y SHA256 608BE3B3E1779E5DCECB2CBF4945EC6B6F368D01DEF1B0CB9A43A4CD756005D7.
 Lee README.md y PRUEBA-RAPIDA.txt. No des por comprobados los controles y animaciones
 dentro de Unity solo por instalar: se han preparado con pruebas sin ejecutar el juego.

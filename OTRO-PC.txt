@@ -1,3 +1,3 @@
-﻿Instala 0.9.0 en ambos PCs con el juego cerrado y reinicia.
+﻿Instala 0.9.1 en ambos PCs con el juego cerrado y reinicia.
 El anfitrion abre su partida y los invitados se unen. No mezcles versiones.
 Lee PRUEBA-RAPIDA.txt y confirma los pedidos en Productos.

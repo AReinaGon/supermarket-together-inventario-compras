@@ -1,6 +1,8 @@
-﻿Inventario y compras 0.9.0 — validacion sin iniciar ni manejar la partida
+﻿Inventario y compras 0.9.1 — validacion sin iniciar ni manejar la partida
 Compilacion Release: 0 errores, 0 advertencias.
-244809 comprobaciones automaticas con historial real en solo lectura.
+244812 comprobaciones automaticas con historial real en solo lectura.
+Reposicion de anfitrion/invitado equivalente por codec real sin permiso de compra;
+nuevos datos eliminan tareas completadas y conservan dinero, lista y permisos.
 Incluye simulaciones de dos jugadores con rueda, Q, recogidas, vaciado y autoguardado;
 conservacion de unidades, ubicaciones estables y un unico propietario por caja.
 Verificados codec de huecos, exterior abierto/cubierto y limites de pose de brazo.

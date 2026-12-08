@@ -18,7 +18,7 @@ namespace InventarioCompras
         internal static SharedBoard Instance;
         internal static int InternalCartDepth;
         internal static bool Mirroring;
-        private const string Capability = "InventarioComprasBoard", Protocol = "1:0.9.0";
+        private const string Capability = "InventarioComprasBoard", Protocol = "1:0.9.0"; // Compatible 0.9.x board schema.
         private Plugin plugin;
         private GameBridge bridge;
         private NetworkConnection connection;
@@ -43,7 +43,10 @@ namespace InventarioCompras
             public BoardResult Result;
         }
         private string status = "Conectando con la tienda del anfitrión…";
-        public string Status { get => snapshot != null && Time.unscaledTime - lastSnapshot > 5 ? "Actualizando la conexión… Tus ajustes abiertos se conservan." : status; private set => status = value; }
+        private float nextSnapshotRequest;
+        public bool VersionMismatch { get; private set; }
+        public string VersionHint => "Versiones del mod incompatibles. Actualizad ambos a " + Plugin.ModVersion + " y reiniciad el juego.";
+        public string Status { get => VersionMismatch?VersionHint:snapshot != null && Time.unscaledTime - lastSnapshot > 5 ? "Actualizando la conexión… Tus ajustes abiertos se conservan." : status; private set => status = value; }
         public int SettingsRevision => NetworkServer.active ? versions.SettingsRevision : snapshot?.SettingsRevision ?? 0;
         public bool CanManage => snapshot != null && snapshot.CanManage && Time.unscaledTime - lastSnapshot < 10;
         public bool RemoteBusy => pending != null || snapshot == null || snapshot.Busy || Time.unscaledTime - lastSnapshot >= 10;
@@ -58,7 +61,7 @@ namespace InventarioCompras
             if (!NetworkServer.active && registered) { subscribers.Clear(); registered = false; activeStore = null; }
             if (!ReferenceEquals(connection, NetworkClient.connection))
             {
-                connection = NetworkClient.connection; snapshot = null; pending = null; supported = false; mirroredSession = null; mirroredRevision = -1;
+                connection = NetworkClient.connection; snapshot = null; pending = null; supported = false; VersionMismatch=false; mirroredSession = null; mirroredRevision = -1;
                 clientAssembly = new BoardAssembler(); sequence = completed = 0;
                 if (connection != null) { BoardWire.Register(); NetworkClient.ReplaceHandler<BoardReplyFrame>(OnReplyFrame); }
             }
@@ -66,12 +69,20 @@ namespace InventarioCompras
             {
                 nextHandshake = Time.unscaledTime + 1;
                 supported = false;
+                VersionMismatch=false;
                 if (SteamManager.Initialized && SteamLobby.Instance && SteamLobby.Instance.CurrentLobbyID != 0)
                 {
                     var lobby = new CSteamID(SteamLobby.Instance.CurrentLobbyID);
                     if (NetworkServer.active && SteamMatchmaking.GetLobbyOwner(lobby) == SteamUser.GetSteamID())
                     { string value = Protocol + ":" + SteamUser.GetSteamID().m_SteamID; if (SteamMatchmaking.GetLobbyData(lobby, Capability) != value) SteamMatchmaking.SetLobbyData(lobby, Capability, value); }
-                    else supported = SteamMatchmaking.GetLobbyData(lobby, Capability) == Protocol + ":" + SteamMatchmaking.GetLobbyOwner(lobby).m_SteamID;
+                    else
+                    {
+                        string advertised=SteamMatchmaking.GetLobbyData(lobby, Capability);
+                        string owner=":"+SteamMatchmaking.GetLobbyOwner(lobby).m_SteamID;
+                        supported=advertised==Protocol+owner;
+                        VersionMismatch=!supported && !string.IsNullOrEmpty(advertised) && advertised.EndsWith(owner,StringComparison.Ordinal);
+                        if(VersionMismatch) Status=VersionHint;
+                    }
                 }
                 if (!NetworkServer.active && supported && NetworkClient.ready && NetworkClient.localPlayer && (snapshot == null || Time.unscaledTime - lastSnapshot > 5))
                     SendCommand(new BoardCommand { Action = 0 });
@@ -105,6 +116,14 @@ namespace InventarioCompras
 
         public bool TrySnapshot(out BoardSnapshot current)
         { current = snapshot; return supported && current != null && Time.unscaledTime - lastSnapshot < 10; }
+        public void RequestSnapshot()
+        {
+            // Read-only refresh does not depend on shopping permission or mutate
+            // the cart/settings command currently awaiting confirmation.
+            if(NetworkServer.active || !supported || !NetworkClient.ready || !NetworkClient.localPlayer || Time.unscaledTime<nextSnapshotRequest) return;
+            nextSnapshotRequest=Time.unscaledTime+1;
+            SendCommand(new BoardCommand { Action=0 });
+        }
 
         public void SettingsChanged() { versions.SettingsChanged(); bridge.Invalidate(); nextPublish = 0; }
         internal void CartChanged() { versions.CartChanged(); bridge.Invalidate(); nextPublish = 0; }

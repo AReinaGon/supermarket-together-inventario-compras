@@ -38,7 +38,7 @@ namespace InventarioCompras
         public void Invalidate() => refreshAfter = 0;
         public bool Refresh(bool force = false)
         {
-            if (IsGuest) return RefreshRemote();
+            if (IsGuest) { if (force && SharedBoard.Instance) SharedBoard.Instance.RequestSnapshot(); return RefreshRemote(); }
             if (!NetworkServer.active || !GameData.Instance || !ProductListing.Instance) return false;
             int world = GameData.Instance.GetInstanceID();
             if (!force && world == refreshedWorld && Board && Time.unscaledTime < refreshAfter) return true;
