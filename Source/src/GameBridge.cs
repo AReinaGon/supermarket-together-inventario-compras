@@ -17,6 +17,8 @@ namespace InventarioCompras
         private string store = "";
         private string settingsFile;
         private readonly OrderOperation orderOperation = new OrderOperation();
+        private float refreshAfter;
+        private int refreshedWorld;
         public Settings Settings { get; private set; } = new Settings();
         public ManagerBlackboard Board { get; private set; }
         public List<PlanRow> Rows { get; private set; } = new List<PlanRow>();
@@ -33,10 +35,13 @@ namespace InventarioCompras
         public bool Busy => orderOperation.Busy || (IsGuest && SharedBoard.Instance && SharedBoard.Instance.RemoteBusy);
         public bool IsReady => (NetworkServer.active || IsGuest) && GameData.Instance && ProductListing.Instance && Board && !string.IsNullOrEmpty(store);
 
-        public bool Refresh()
+        public void Invalidate() => refreshAfter = 0;
+        public bool Refresh(bool force = false)
         {
             if (IsGuest) return RefreshRemote();
             if (!NetworkServer.active || !GameData.Instance || !ProductListing.Instance) return false;
+            int world = GameData.Instance.GetInstanceID();
+            if (!force && world == refreshedWorld && Board && Time.unscaledTime < refreshAfter) return true;
             Board = GameData.Instance.GetComponent<ManagerBlackboard>();
             var npcManager = NPC_Manager.Instance;
             var listing = ProductListing.Instance;
@@ -87,7 +92,8 @@ namespace InventarioCompras
                     if (info && !CargoState.ActiveBoxAlreadyPlaced(info.taskPriority, info.state) && Valid(products, info.boxProductID)) products[info.boxProductID].Carried += Math.Max(0, info.boxNumberOfProducts);
                 }
             var extraCargo = EmployeeCargo.AdditionalUnits(count);
-            for (int id = 0; id < count; id++) if (products[id] != null) products[id].Carried += extraCargo[id];
+            var pendingCargo = EmployeeCargoPersistence.PendingUnits(count);
+            for (int id = 0; id < count; id++) if (products[id] != null) products[id].Carried += extraCargo[id] + pendingCargo[id];
             var network = NetworkManager.singleton as CustomNetworkManager;
             if (network != null && network.GamePlayers != null)
                 foreach (var player in network.GamePlayers)
@@ -127,6 +133,7 @@ namespace InventarioCompras
             foreach (var p in products)
                 if (p != null && p.Stock > 0) p.Assortment = true;
             Rows = Planner.Calculate(products.Where(p => p != null), Settings, Funds, CartCost);
+            refreshedWorld = world; refreshAfter = Time.unscaledTime + .5f;
             return true;
         }
 
@@ -224,7 +231,7 @@ namespace InventarioCompras
                 yield break;
             }
             int added = 0;
-                if (!Refresh()) { complete("Abre una partida como anfitrión."); yield break; }
+                if (!Refresh(true)) { complete("Abre una partida como anfitrión."); yield break; }
                 var board = Board;
                 string activeStore = store;
                 // Snapshot on the main thread. Repeated clicks recalculate the cart before planning.

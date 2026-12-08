@@ -1,0 +1,24 @@
+﻿PRUEBA RAPIDA DE LA 0.6.0
+
+La instalacion ya crea una copia de las partidas y el mod anterior en Backups.
+
+1. Entra y comprueba los seis huecos abajo a la derecha, incluso con manos vacias.
+   Recoge seis cajas de productos distintos: deben mostrar producto y unidades.
+   Intenta una septima: debe quedarse en el suelo. Cambia con rueda/selector y vacia una.
+2. Pon un empleado en Almacenamiento junto a varias cajas con espacio en almacen:
+   como maximo tres. Debe verse una caja en mano, sin modelos superpuestos.
+3. Cambialo a Reponedor o Descanso mientras lleva cajas. Debe dejar de llevarlas;
+   comprueba los huecos correspondientes del almacen. Si no hay sitio, revisa sobrantes.
+   El reponedor debe trabajar despues con una caja. Repite el cambio varias veces.
+4. En la pizarra mira En tienda, Almacen, ventas, cobertura y detalle. Prepara una
+   propuesta y vuelve a pulsar: debe descontar lo ya seleccionado y respetar los limites.
+5. Guarda con empleados cargados y vuelve a cargar. Comprueba cantidades de almacen
+   y carga de empleados, sin cajas extra ni fantasmas. Las cajas de jugadores se
+   recuperan como cajas normales cerca de la posicion guardada: ese comportamiento es previsto.
+6. Para probar en dos PCs: instala 0.6.0 en ambos. El invitado debe ver el inventario,
+   la pestana Inventario y compras y la misma lista. Compra una sola vez en Productos.
+
+Si aparece Guardado aplazado, espera al reintento y revisa la conexion/version del invitado.
+No des por guardada la partida hasta que el juego confirme que termino.
+Si falla algo, conserva BepInEx/LogOutput.log e indica producto, cantidad, tarea anterior
+y nueva y si sucedio antes o despues de guardar/cargar.

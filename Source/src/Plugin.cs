@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace InventarioCompras
 {
-    [BepInPlugin("antonio.supermarkettogether.inventariocompras", "Inventario y compras", "0.4.1")]
+    [BepInPlugin("antonio.supermarkettogether.inventariocompras", "Inventario y compras", "0.6.0")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -25,8 +25,8 @@ namespace InventarioCompras
         private void Awake()
         {
             Log = Logger;
-            CarryEnabled = Config.Bind("Empleados", "TransporteMultiple", true, "Permitir varias cajas por viaje a empleados de almacen y reponedores.");
-            CarryCapacity = Config.Bind("Empleados", "MaximoCajas", 6, new ConfigDescription("Cajas totales por empleado, incluida la caja activa.", new AcceptableValueRange<int>(1, 6)));
+            CarryEnabled = Config.Bind("Empleados", "TransporteMultiple", true, "Hasta tres cajas solo para empleados de almacenamiento. Los demas llevan una.");
+            CarryCapacity = Config.Bind("Empleados", "MaximoCajas", 3, new ConfigDescription("Hasta tres cajas por empleado, incluida la activa. Los jugadores conservan seis.", new AcceptableValueRange<int>(1, 3)));
             CarryRadius = Config.Bind("Empleados", "RadioRecogida", 3.5f, new ConfigDescription("Distancia maxima para recoger cajas extra cercanas (metros).", new AcceptableValueRange<float>(1.5f, 8f)));
             PlayerCarryEnabled = Config.Bind("Jugadores", "TransporteMultiple", true, "Hasta cinco cajas guardadas y una en mano. Anfitrion e invitados necesitan esta version.");
             CargoSelectorKey = Config.Bind("Jugadores", "SelectorCarga", KeyCode.None, "None elige una tecla libre cerca de WASD. Pulsar cambia de caja; mantener abre el selector. Una tecla ya asignada en el juego no se usa.");
@@ -36,7 +36,7 @@ namespace InventarioCompras
             gameObject.AddComponent<SharedBoard>().Initialize(this, bridge);
             patches = new Harmony("antonio.supermarkettogether.inventariocompras");
             patches.PatchAll(typeof(Plugin).Assembly);
-            Logger.LogInfo("Inventario y compras 0.4.1: modelo unico por empleado y carga persistente sin soltarla al guardar.");
+            Logger.LogInfo("Inventario y compras 0.6.0: inventario visible de seis cajas, almacenamiento tres, otros empleados una y devolucion al almacen al cambiar de tarea.");
         }
 
         private void Update()
@@ -45,7 +45,11 @@ namespace InventarioCompras
             nextUpdate = Time.unscaledTime + 2f;
             try
             {
-                if (!bridge.Refresh()) { panel?.Dispose(); panel = null; return; }
+                if (!bridge.Refresh())
+                {
+                    if (panel != null && panel.Alive && GameData.Instance) { panel.Refresh(); return; }
+                    panel?.Dispose(); panel = null; return;
+                }
                 if (panel == null || !panel.Alive)
                     panel = new BlackboardPanel(this, bridge);
                 panel.Refresh();

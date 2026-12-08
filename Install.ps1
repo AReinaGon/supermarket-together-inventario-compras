@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$GameDir,
     [switch]$CheckOnly,
@@ -50,6 +50,8 @@ $manifest = Get-Content -LiteralPath $manifestFile -Raw | ConvertFrom-Json
 if ((Get-FileHash -LiteralPath $sourcePlugin -Algorithm SHA256).Hash -ne $manifest.PluginSHA256) {
     throw 'La DLL del paquete no coincide con su huella SHA256. Vuelve a obtener el paquete original.'
 }
+$packageVersion = [System.Reflection.AssemblyName]::GetAssemblyName($sourcePlugin).Version.ToString(3)
+if ($packageVersion -ne $manifest.Version) { throw 'La version de la DLL no coincide con el manifiesto.' }
 $version = $null
 if (Test-Path -LiteralPath $corePath) { $version = [System.Reflection.AssemblyName]::GetAssemblyName($corePath).Version }
 Write-Host "Juego: $GameDir"
@@ -102,5 +104,8 @@ if (@(Get-Process -Name 'Supermarket Together' -ErrorAction SilentlyContinue).Co
 $pluginDirectory = Split-Path -Parent $pluginPath
 New-Item -ItemType Directory -Force -Path $pluginDirectory | Out-Null
 Copy-Item -LiteralPath $sourcePlugin -Destination $pluginPath -Force
+if ((Get-FileHash -LiteralPath $pluginPath -Algorithm SHA256).Hash -ne $manifest.PluginSHA256) {
+    throw 'La verificacion de la DLL instalada ha fallado. Conserva la copia previa y revisa el destino.'
+}
 Write-Host "Instalacion completada. Ambos PCs necesitan $($manifest.Version) y reiniciar el juego para compartir pizarra y cajas."
 Write-Host 'La propuesta se anade a la lista. La compra se confirma desde Productos.'

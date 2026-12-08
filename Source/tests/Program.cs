@@ -17,6 +17,7 @@ static class Tests
     static void Drain(IEnumerator routine) { while (routine.MoveNext()) { } }
     static void Main(string[] args)
     {
+        OfflineRegression.Run(Check);
         var p = P(stock: 20); p.IncomingUnits = 10;
         var row = One(p);
         Check(row.Coverage.HasValue && Math.Abs(row.Coverage.Value - 20.0 / 30) < 1e-9, "coverage excludes incoming");
@@ -372,6 +373,6 @@ static class Tests
             Check(n > 0 && first > 0 && last < 46, "real game ES3 history parsed");
             Console.WriteLine("Real save history: " + n + " valid days, range " + first + "–" + last + ". Read only.");
         }
-        Console.WriteLine("PASS: " + checks + " planning and history checks.");
+        Console.WriteLine("PASS: " + checks + " cargo, recovery, network, planning and history checks.");
     }
 }

@@ -11,9 +11,10 @@ namespace InventarioCompras
         public int Count => boxes.Count;
         public IEnumerable<CargoBox> Boxes => boxes;
         private static bool Valid(CargoBox box) => box != null && box.Product >= 0 && box.Units >= 0;
-        public bool Store(CargoBox hand, int revision)
+        public bool Store(CargoBox hand, int revision, Action removeSource = null)
         {
             if (revision != Revision || !Valid(hand) || boxes.Count >= 5) return false;
+            removeSource?.Invoke();
             boxes.Add(new CargoBox(hand.Product, hand.Units, hand.Source)); Revision++; return true;
         }
         public bool Swap(CargoBox hand, int revision, out CargoBox next)

@@ -147,8 +147,9 @@ namespace InventarioCompras
                 row.Reason = "Bajo mínimo";
                 }
                 row.Triggered = true;
-                row.RequestedBoxes = (int)Math.Min(settings.MaxBoxesPerProduct, Math.Ceiling(needed / p.UnitsPerBox - 1e-10));
-                if (row.RequestedBoxes >= settings.MaxBoxesPerProduct && needed > settings.MaxBoxesPerProduct * (double)p.UnitsPerBox) row.Reason = "Límite de cajas";
+                int allowance = Math.Max(0, settings.MaxBoxesPerProduct - p.CartBoxes);
+                row.RequestedBoxes = (int)Math.Min(allowance, Math.Ceiling(needed / p.UnitsPerBox - 1e-10));
+                if (row.RequestedBoxes >= allowance && needed > allowance * (double)p.UnitsPerBox) row.Reason = "Límite de cajas en la lista";
             }
 
             double available = Math.Max(0, funds - settings.CashReserve - Math.Max(0, existingCartCost));
@@ -158,7 +159,7 @@ namespace InventarioCompras
             var candidates = rows.Where(r => r.RequestedBoxes > 0)
                 .OrderBy(r => r.CommittedCoverage ?? (double)r.Product.Committed / Math.Max(1, r.Product.UnitsPerBox)).ThenBy(r => r.Product.Id).ToList();
             bool progress;
-            int totalBoxes = 0;
+            int totalBoxes = (int)Math.Min(1000L, rows.Sum(r => (long)Math.Max(0, r.Product.CartBoxes)));
             do
             {
                 progress = false;

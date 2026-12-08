@@ -91,7 +91,7 @@ namespace InventarioCompras
                 {
                     consumedFrame = Time.frameCount;
                     if (products.Length >= 5 && player.equippedItem == 1) notice = "Carga llena: 6/6. Descarga alguna caja.";
-                    else if (!pickupQueue.Contains(target.netId) && pickupQueue.Count < 6) pickupQueue.Enqueue(target.netId);
+                    else if (!pickupQueue.Contains(target.netId) && (pending == null || pending.Request.BoxNetId != target.netId) && pickupQueue.Count < 6) pickupQueue.Enqueue(target.netId);
                 }
             }
 
@@ -121,6 +121,12 @@ namespace InventarioCompras
             if (!autoAdvance || Time.unscaledTime < nextAutoAdvance) return;
             int next = CargoSelection.Next(products, quantities, previousProduct, player.equippedItem == 0);
             if (next < 0) { autoAdvance = false; return; }
+            bool holdingAction;
+            readingOwnInput = true;
+            try { holdingAction = ReInput.players.GetPlayer(0).GetButton("Main Action"); }
+            finally { readingOwnInput = false; }
+            if (player.equippedItem == 1 && products[next] != previousProduct && holdingAction)
+            { notice = "Caja agotada · suelta el botón para pasar al siguiente producto."; return; }
             RequestAction(2, player, next);
         }
 
@@ -150,10 +156,10 @@ namespace InventarioCompras
             var box = identity.GetComponent<BoxData>();
             var board = GameData.Instance.GetComponent<ManagerBlackboard>();
             var permissions = peer.Player.GetComponent<PlayerPermissions>();
-            if (!box || !board || box.transform.parent != board.boxParent || !ValidBox(box.productID, box.numberOfProducts) ||
+            if (!WorldBoxOwnership.Available(box) || !board || box.transform.parent != board.boxParent || !ValidBox(box.productID, box.numberOfProducts) ||
                 Vector3.Distance(peer.Player.transform.position, box.transform.position) > 5.5f || (permissions && !permissions.RequestRP())) return false;
             var incoming = new CargoBox(box.productID, box.numberOfProducts, request.BoxNetId);
-            if (!peer.Inventory.Collect(hand, incoming, request.Revision, () => GameData.Instance.GetComponent<NetworkSpawner>().EmployeeDestroyBox(identity.gameObject)))
+            if (!peer.Inventory.Collect(hand, incoming, request.Revision, () => WorldBoxOwnership.Consume(box)))
             { message = "Carga llena: seis cajas. Descarga alguna antes de recoger más."; return false; }
             next = incoming; message = "Caja recogida · " + (peer.Inventory.Count + 1) + "/6"; return true;
         }
@@ -191,45 +197,85 @@ namespace InventarioCompras
         internal static bool SelectorOpen => Instance && Instance.selectorOpen;
         private static string ProductName(int id) => LocalizationManager.instance ? LocalizationManager.instance.GetLocalizationString("product" + id) : "Producto " + id;
 
+        private GUIStyle cardName, cardQuantity, cardTitle;
+        private void DrawProductIcon(Rect rect, int id)
+        {
+            if (!ProductListing.Instance || id < 0 || id >= ProductListing.Instance.productsData.Length) return;
+            var sprite = ProductListing.Instance.productsData[id].productSprite;
+            if (!sprite || !sprite.texture) return;
+            try
+            {
+                var part = sprite.textureRect; var texture = sprite.texture;
+                GUI.DrawTextureWithTexCoords(rect, texture, new Rect(part.x / texture.width, part.y / texture.height, part.width / texture.width, part.height / texture.height));
+            }
+            catch (UnityException) { } // A tightly packed sprite still has a readable product name.
+        }
         private void OnGUI()
         {
             var player = LocalPlayer;
-            if (!Plugin.PlayerCarryEnabled.Value || !player || !GameData.Instance || !FirstPersonController.Instance || (!WorldReady && !saveFrozen)) return;
-            if (products.Length == 0 && player.equippedItem != 1 && !BlockLocalInput) return;
-            string key = selectorKey == KeyCode.None ? "" : " · " + selectorKey + ": cambiar / mantener: elegir";
-            float width = Mathf.Min(600, Screen.width - 24);
-            GUI.Box(new Rect((Screen.width - width) / 2, Screen.height - 112, width, 100), "Carga de cajas · " + (products.Length + (player.equippedItem == 1 ? 1 : 0)) + "/6");
-            GUI.Label(new Rect((Screen.width - width) / 2 + 12, Screen.height - 86, width - 24, 22), notice);
-            GUI.Label(new Rect((Screen.width - width) / 2 + 12, Screen.height - 63, width - 24, 22), "Clic: recoger · rueda: cambiar" + key);
-            GUI.Label(new Rect((Screen.width - width) / 2 + 12, Screen.height - 40, width - 24, 22), "Al descargar sale la siguiente. Colocar y soltar: controles habituales.");
-            if (!selectorOpen) return;
-            float left = (Screen.width - 570) / 2f, top = (Screen.height - 270) / 2f;
-            GUI.Box(new Rect(left - 12, top - 42, 594, 302), "Elige una caja y suelta " + selectorKey + " · ESC: cancelar");
-            hoveredSlot = -1;
-            var pointer = Event.current.mousePosition;
-            for (int i = 0; i < 6; i++)
+            if (!Plugin.PlayerCarryEnabled.Value || !player || !GameData.Instance || !FirstPersonController.Instance) return;
+            if (cardName == null)
             {
-                int slot = i - 1;
-                var rect = new Rect(left + (i % 3) * 190, top + (i / 3) * 104, 182, 96);
-                bool active = i == 0;
-                bool exists = active ? player.equippedItem == 1 : slot < products.Length;
-                int id = active ? player.extraParameter1 : exists ? products[slot] : -1;
-                int units = active ? player.extraParameter2 : exists ? quantities[slot] : -1;
-                bool hover = exists && !active && rect.Contains(pointer);
-                if (hover) hoveredSlot = slot;
-                var color = GUI.backgroundColor;
-                if (hover) GUI.backgroundColor = new Color(.3f, .8f, .5f);
-                GUI.Box(rect, active ? "EN MANO" : exists ? "CAJA " + (slot + 2) : "LIBRE");
-                GUI.backgroundColor = color;
-                if (!exists) continue;
-                GUI.Label(new Rect(rect.x + 8, rect.y + 24, 170, 35), ProductName(id), new GUIStyle(GUI.skin.label) { wordWrap = true });
-                GUI.Label(new Rect(rect.x + 8, rect.y + 64, 170, 22), units == 0 ? "Vacía · reciclaje" : units + " unidades");
-                if (hover && Event.current.type == EventType.MouseDown && Event.current.button == 0 && !BlockLocalInput)
-                { CloseSelector(); keyPressed = false; consumedFrame = Time.frameCount; RequestAction(2, player, slot); Event.current.Use(); return; }
+                cardName = new GUIStyle(GUI.skin.label) { wordWrap = true, alignment = TextAnchor.MiddleCenter, fontSize = 11 };
+                cardQuantity = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 12 };
+                cardTitle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = 11, fontStyle = FontStyle.Bold };
             }
-            if (player.equippedItem == 1 && products.Length < 5 && !BlockLocalInput && GUI.Button(new Rect(left + 170, top + 218, 230, 28), "Guardar caja y dejar manos libres"))
-            { CloseSelector(); keyPressed = false; consumedFrame = Time.frameCount; RequestAction(1, player); }
+            float scale = Mathf.Clamp(Screen.height / 900f, .85f, 1.8f);
+            float screenWidth = Screen.width / scale, screenHeight = Screen.height / scale;
+            var oldMatrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, Vector3.one * scale);
+            try
+            {
+                float width = Mathf.Min(510, screenWidth - 28), left = screenWidth - width - 14, top = screenHeight - 180;
+                GUI.Box(new Rect(left, top, width, 166), "Tus cajas · " + (products.Length + (player.equippedItem == 1 ? 1 : 0)) + "/6");
+                for (int i = 0; i < 6; i++)
+                {
+                    int slot = i - 1; bool active = i == 0;
+                    bool exists = active ? player.equippedItem == 1 : slot < products.Length;
+                    int id = active ? player.extraParameter1 : exists ? products[slot] : -1;
+                    int units = active ? player.extraParameter2 : exists ? quantities[slot] : -1;
+                    float cardWidth = (width - 20) / 6;
+                    var rect = new Rect(left + 10 + i * cardWidth, top + 24, cardWidth - 5, 88);
+                    var old = GUI.backgroundColor; if (active && exists) GUI.backgroundColor = new Color(.35f, .7f, .35f);
+                    GUI.Box(rect, ""); GUI.backgroundColor = old;
+                    GUI.Label(new Rect(rect.x, rect.y + 1, rect.width, 16), active && exists ? "EN MANO" : exists ? "CAJA " + (i + 1) : "HUECO " + (i + 1), cardTitle);
+                    if (!exists) continue;
+                    DrawProductIcon(new Rect(rect.x + rect.width / 2 - 16, rect.y + 18, 32, 32), id);
+                    GUI.Label(new Rect(rect.x + 3, rect.y + 48, rect.width - 6, 23), ProductName(id), cardName);
+                    GUI.Label(new Rect(rect.x, rect.y + 71, rect.width, 16), units == 0 ? "Vacía" : units + " u.", cardQuantity);
+                }
+                GUI.Label(new Rect(left + 12, top + 115, width - 24, 21), notice);
+                string key = selectorKey == KeyCode.None ? "" : " · " + selectorKey + ": cambiar / mantener: elegir";
+                GUI.Label(new Rect(left + 12, top + 139, width - 24, 21), "Clic: recoger · rueda: cambiar" + key);
+                if (!selectorOpen) return;
+                float menuLeft = (screenWidth - 630) / 2, menuTop = (screenHeight - 284) / 2;
+                GUI.Box(new Rect(menuLeft - 12, menuTop - 34, 654, 300), "Elige una caja y suelta " + selectorKey + " · ESC: cancelar");
+                hoveredSlot = -1;
+                var pointer = new Vector2(Input.mousePosition.x / scale, (Screen.height - Input.mousePosition.y) / scale);
+                for (int i = 0; i < 6; i++)
+                {
+                    int slot = i - 1; bool active = i == 0;
+                    var rect = new Rect(menuLeft + i % 3 * 210, menuTop + i / 3 * 108, 200, 98);
+                    bool exists = active ? player.equippedItem == 1 : slot < products.Length;
+                    int id = active ? player.extraParameter1 : exists ? products[slot] : -1;
+                    int units = active ? player.extraParameter2 : exists ? quantities[slot] : -1;
+                    bool hover = exists && !active && rect.Contains(pointer);
+                    if (hover) hoveredSlot = slot;
+                    var old = GUI.backgroundColor; if (hover) GUI.backgroundColor = new Color(.3f, .8f, .5f);
+                    GUI.Box(rect, active ? "EN MANO" : exists ? "CAJA " + (i + 1) : "LIBRE"); GUI.backgroundColor = old;
+                    if (!exists) continue;
+                    DrawProductIcon(new Rect(rect.x + 10, rect.y + 32, 44, 44), id);
+                    GUI.Label(new Rect(rect.x + 62, rect.y + 23, 128, 40), ProductName(id), cardName);
+                    GUI.Label(new Rect(rect.x + 62, rect.y + 66, 128, 22), units == 0 ? "Vacía · reciclaje" : units + " unidades", cardQuantity);
+                    if (hover && Event.current.type == EventType.MouseDown && Event.current.button == 0 && !BlockLocalInput)
+                    { CloseSelector(); keyPressed = false; consumedFrame = Time.frameCount; RequestAction(2, player, slot); Event.current.Use(); return; }
+                }
+                if (player.equippedItem == 1 && products.Length < 5 && !BlockLocalInput && GUI.Button(new Rect(menuLeft + 185, menuTop + 225, 260, 28), "Guardar caja y dejar manos libres"))
+                { CloseSelector(); keyPressed = false; consumedFrame = Time.frameCount; RequestAction(1, player); }
+            }
+            finally { GUI.matrix = oldMatrix; }
         }
+
     }
 
     [HarmonyPatch]

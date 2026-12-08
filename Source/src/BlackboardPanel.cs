@@ -31,16 +31,16 @@ namespace InventarioCompras
         private GameObject tabButton;
         private GameObject modal;
         private Transform previousTab;
-        private TMP_Text summary, note, pageLabel, sortLabel, filterLabel, actionExplanation, modeLabel;
+        private TMP_Text summary, note, pageLabel, sortLabel, filterLabel, actionExplanation, modeLabel, buySummary, targetSummary, budgetSummary, emptyState;
         private TMP_InputField search;
         private RectTransform content;
         private ScrollRect scroll;
         private Button addButton;
-        private bool buyingOnly;
+        private bool buyingOnly = true;
         private bool showLocked;
         private int sort;
         private int page;
-        private string message = "Selecciona una regla para ver el detalle y personalizarla.";
+        private string message = "Prepara la lista aquí; revisa y confirma la compra en Productos.";
         private const int PageSize = 25;
         private readonly Color white = new Color(.93f, .96f, .91f);
         private readonly Color muted = new Color(.66f, .76f, .68f);
@@ -73,63 +73,69 @@ namespace InventarioCompras
             rt.sizeDelta = new Vector2(1144, 500);
             root.GetComponent<Image>().color = panelColor;
             root.SetActive(false);
-            Text(root.transform, "Title", "Inventario y compras", 14, 6, 410, 28, 24, accent);
-            modeLabel = Button(root.transform, "Pedido: por umbrales", 456, 6, 390, 28, () => {
+            Text(root.transform, "Title", "Inventario y compras", 16, 5, 420, 32, 25, accent);
+            modeLabel = Button(root.transform, "Comprar por consumo", 646, 8, 278, 30, () => {
                 try
                 {
                     var settings = bridge.CopySettings();
                     settings.OrderMode = settings.OrderMode == OrderMode.Thresholds ? OrderMode.FillShelves : OrderMode.Thresholds;
                     bridge.SaveSettings(settings); page = 0;
-                    message = settings.OrderMode == OrderMode.FillShelves ? "Propuesta para llenar todos los huecos etiquetados, descontando existencias y pedidos." : "Se compra al bajar del mínimo; se repone hasta el objetivo.";
+                    message = settings.OrderMode == OrderMode.FillShelves ? "Calculando lo que falta para llenar los estantes, contando también el almacén." : "Calculando el pedido con las ventas de los últimos días.";
                     Refresh();
                 }
                 catch (Exception ex) { message = ex.Message; Refresh(); }
             }).GetComponentInChildren<TMP_Text>();
-            summary = Text(root.transform, "Summary", "", 14, 39, 1115, 25, 16, white);
-            search = Input(root.transform, "Buscar producto o marca…", "", 14, 73, 258, 32, false);
+            Button(root.transform, "Cómo funciona", 938, 8, 190, 30, ShowHelp);
+            summary = Text(root.transform, "Summary", "", 16, 37, 1112, 22, 14, muted);
+            buySummary = SummaryCard("Pedido sugerido", 16, 68, 356);
+            targetSummary = SummaryCard("Cuándo comprar", 386, 68, 372);
+            budgetSummary = SummaryCard("Disponible para comprar", 772, 68, 356);
+            search = Input(root.transform, "Buscar un producto o una marca…", "", 16, 134, 310, 32, false);
             search.onValueChanged.AddListener(_ => { page = 0; Render(); });
-            filterLabel = Button(root.transform, "Todos", 282, 73, 130, 32, () => { buyingOnly = !buyingOnly; page = 0; Render(); }).GetComponentInChildren<TMP_Text>();
-            sortLabel = Button(root.transform, "Orden: cobertura", 422, 73, 205, 32, () => { sort = (sort + 1) % 4; page = 0; Render(); }).GetComponentInChildren<TMP_Text>();
-            Button(root.transform, "Bloqueados: no", 637, 73, 180, 32, () => {
-                showLocked = !showLocked; page = 0;
-                root.transform.Find("Bloqueados: no").GetComponentInChildren<TMP_Text>().text = "Bloqueados: " + (showLocked ? "sí" : "no"); Render();
-            });
-            Button(root.transform, "Ajustes globales", 827, 73, 195, 32, ShowGlobalSettings);
-            Button(root.transform, "Recalcular", 1032, 73, 94, 32, () => { bridge.Refresh(); message = "Recalculado con las existencias, llegadas pendientes y lista actual."; Refresh(); });
-            var widths = new[] { 225f, 105, 70, 65, 75, 60, 80, 65, 70, 80, 135 };
-            var headers = new[] { "Producto", "Estantes u/max", "Almacén", "Total u.", "Ventas/d.", "Días", "Pend./lista", "u./caja", "Pedir", "Coste", "Regla · detalle" };
-            float x = 14;
+            filterLabel = Button(root.transform, "Por comprar", 338, 134, 160, 32, () => { buyingOnly = !buyingOnly; page = 0; Render(); }).GetComponentInChildren<TMP_Text>();
+            sortLabel = Button(root.transform, "Menos días primero", 510, 134, 226, 32, () => { sort = (sort + 1) % 4; page = 0; Render(); }).GetComponentInChildren<TMP_Text>();
+            Button(root.transform, "Ajustar compra", 748, 134, 210, 32, ShowGlobalSettings);
+            Button(root.transform, "Actualizar", 970, 134, 158, 32, () => { bridge.Refresh(true); message = "Existencias y pedido actualizados."; Refresh(); });
+            var widths = new[] { 250f, 115, 100, 110, 125, 180, 125, 95 };
+            var headers = new[] { "Producto", "En tienda", "Almacén", "Ventas/día", "Alcanza para", "Por llegar / lista", "Comprar", "Detalle" };
+            float x = 16;
             for (int i = 0; i < headers.Length; i++)
             {
-                Text(root.transform, "Column" + i, headers[i], x, 117, widths[i], 25, 13, muted);
+                Text(root.transform, "Column" + i, headers[i], x, 178, widths[i], 24, 14, muted);
                 x += widths[i];
             }
-            var scrollGo = Rect(root.transform, "ProductScroll", 10, 145, 1124, 251);
+            var scrollGo = Rect(root.transform, "ProductScroll", 10, 206, 1124, 192);
             scroll = scrollGo.gameObject.AddComponent<ScrollRect>();
-            scroll.horizontal = false; scroll.vertical = true; scroll.scrollSensitivity = 28;
+            scroll.horizontal = false; scroll.vertical = true; scroll.scrollSensitivity = 34;
             scroll.movementType = ScrollRect.MovementType.Clamped;
-            var viewport = Rect(scrollGo, "Viewport", 0, 0, 1104, 251);
+            var viewport = Rect(scrollGo, "Viewport", 0, 0, 1104, 192);
+            viewport.gameObject.AddComponent<Image>().color = Color.clear;
             viewport.gameObject.AddComponent<RectMask2D>();
             content = Rect(viewport, "Content", 0, 0, 1104, 0);
             scroll.viewport = viewport; scroll.content = content;
-            var scrollbarRt = Rect(scrollGo, "Scrollbar", 1110, 0, 10, 251);
-            var bg = scrollbarRt.gameObject.AddComponent<Image>(); bg.color = new Color(.12f, .22f, .16f);
+            var scrollbarRt = Rect(scrollGo, "Scrollbar", 1110, 0, 10, 192);
+            scrollbarRt.gameObject.AddComponent<Image>().color = new Color(.12f, .22f, .16f);
             var sb = scrollbarRt.gameObject.AddComponent<Scrollbar>();
             var handle = Rect(scrollbarRt, "Handle", 0, 0, 10, 25);
             var handleImage = handle.gameObject.AddComponent<Image>(); handleImage.color = muted;
             sb.handleRect = handle; sb.targetGraphic = handleImage; sb.direction = Scrollbar.Direction.BottomToTop;
             scroll.verticalScrollbar = sb;
             for (int i = 0; i < PageSize; i++) visualRows.Add(CreateRow(i, widths));
-            note = Text(root.transform, "Note", "", 14, 400, 805, 43, 13, muted);
-            Button(root.transform, "‹", 876, 403, 45, 28, () => { if (page > 0) { page--; scroll.verticalNormalizedPosition = 1; Render(); } });
-            pageLabel = Text(root.transform, "Page", "1 / 1", 927, 404, 110, 26, 14, white);
-            Button(root.transform, "›", 1045, 403, 80, 28, () => { page++; scroll.verticalNormalizedPosition = 1; Render(); });
-            addButton = Button(root.transform, "Añadir propuesta al pedido", 14, 452, 365, 35, () => {
+            emptyState = Text(root.transform, "EmptyState", "", 95, 250, 950, 85, 19, white);
+            emptyState.alignment = TextAlignmentOptions.Center; emptyState.textWrappingMode = TextWrappingModes.Normal;
+            note = Text(root.transform, "Note", "", 16, 405, 820, 40, 13, muted);
+            note.textWrappingMode = TextWrappingModes.Normal;
+            Button(root.transform, "‹", 866, 407, 48, 29, () => { if (page > 0) { page--; scroll.verticalNormalizedPosition = 1; Render(); } });
+            pageLabel = Text(root.transform, "Page", "1 / 1", 928, 407, 105, 29, 14, white);
+            Button(root.transform, "›", 1048, 407, 80, 29, () => { page++; scroll.verticalNormalizedPosition = 1; Render(); });
+            addButton = Button(root.transform, "Preparar pedido", 16, 452, 365, 36, () => {
                 plugin.StartCoroutine(bridge.AddSuggestion(text => { message = text; Refresh(); }));
+                Refresh();
             });
-            actionExplanation = Text(root.transform, "PurchaseNote", "", 393, 449, 500, 43, 12, muted);
+            addButton.GetComponent<Image>().color = new Color(.27f, .43f, .2f);
+            actionExplanation = Text(root.transform, "PurchaseNote", "", 397, 449, 485, 43, 13, muted);
             actionExplanation.textWrappingMode = TextWrappingModes.Normal;
-            Button(root.transform, "Ir a Productos", 917, 452, 208, 35, () => {
+            Button(root.transform, "Ver lista en Productos", 897, 452, 231, 36, () => {
                 Close();
                 var productsTab = tabs.Find("ProductsOrder_Tab");
                 foreach (Transform tab in tabs) tab.gameObject.SetActive(tab == productsTab);
@@ -210,17 +216,14 @@ namespace InventarioCompras
                 if (i >= visible.Count) continue;
                 var r = visible[i]; var p = r.Product;
                 view.Id = p.Id;
-                view.Cells[0].text = Escape(p.Name) + (string.IsNullOrEmpty(p.Brand) ? "" : " <size=10><color=#A6BEAC>" + Escape(p.Brand) + "</color></size>");
-                view.Cells[1].text = p.Shelf + "/" + p.ShelfCapacity;
-                view.Cells[2].text = p.Storage.ToString();
-                view.Cells[3].text = p.Stock.ToString();
-                view.Cells[4].text = p.HistoryDays > 0 ? N(p.AverageSold) : "—";
-                view.Cells[5].text = r.Coverage.HasValue ? N(r.Coverage.Value) : (p.HistoryDays > 0 ? "Sin venta" : "—");
-                view.Cells[6].text = p.IncomingUnits + "/" + ((long)p.CartBoxes * p.UnitsPerBox);
-                view.Cells[7].text = p.UnitsPerBox.ToString();
-                view.Cells[8].text = r.Boxes > 0 ? r.Boxes + " cajas" : (r.Triggered ? "0*" : "—");
-                view.Cells[9].text = r.Boxes > 0 ? Money(r.Cost) : "—";
-                view.RuleLabel.text = !r.Tracked ? (r.Rule.Tracking == Tracking.Excluded ? "Excluido" : "Sin surtido") : bridge.Settings.OrderMode == OrderMode.FillShelves ? "Llenar · detalle" : RuleText(r.Rule);
+                view.Cells[0].text = Escape(p.Name) + (string.IsNullOrEmpty(p.Brand) ? "" : " <size=11><color=#A6BEAC>" + Escape(p.Brand) + "</color></size>");
+                view.Cells[1].text = p.Shelf + "/" + p.ShelfCapacity + " u.";
+                view.Cells[2].text = p.Storage + " u.";
+                view.Cells[3].text = p.HistoryDays > 0 ? N(p.AverageSold) + " u." : "Sin historial";
+                view.Cells[4].text = InventoryPresentation.Coverage(p);
+                view.Cells[5].text = InventoryPresentation.Arrival(p);
+                view.Cells[6].text = r.Boxes > 0 ? InventoryPresentation.Purchase(r) + " · " + Money(r.Cost) : InventoryPresentation.Purchase(r);
+                view.RuleLabel.text = "Ver";
                 Color color = !p.Unlocked || !r.Tracked ? muted : r.Triggered ? accent : white;
                 foreach (var label in view.Cells) label.color = color;
             }
@@ -228,17 +231,40 @@ namespace InventarioCompras
             int need = bridge.Rows.Count(r => r.Triggered);
             int boxes = bridge.Rows.Sum(r => r.Boxes);
             double cost = bridge.Rows.Sum(r => r.Cost);
-            summary.text = Escape(bridge.StoreName) + " · Día " + bridge.Day + "  ·  " + selected.Count + " productos  ·  " + need + " bajo mínimo  ·  Propuesta: " + boxes + " cajas / " + Money(cost) + "  ·  Fondos: " + Money(bridge.Funds);
-            filterLabel.text = buyingOnly ? "Bajo mínimo" : "Todos";
-            sortLabel.text = new[] { "Orden: cobertura", "Orden: más vendidos", "Orden: nombre", "Orden: coste" }[sort];
+            summary.text = Escape(bridge.StoreName) + " · Día " + bridge.Day + " · " + (bridge.IsGuest ? "Lista compartida con el anfitrión" : "Lista compartida") + " · Jugadores: 6 cajas / Empleados: 3";
+            buySummary.text = boxes > 0 ? boxes + " cajas · " + Money(cost) : "No hace falta comprar ahora";
+            targetSummary.text = InventoryPresentation.Rule(bridge.Settings);
+            budgetSummary.text = Money(InventoryPresentation.Available(bridge.Settings, bridge.Funds, bridge.CartCost)) + " · lista actual: " + Money(bridge.CartCost);
+            filterLabel.text = buyingOnly ? "Vista: por comprar" : "Vista: todos";
+            sortLabel.text = new[] { "Menos días primero", "Más vendidos primero", "Por nombre", "Mayor coste primero" }[sort];
             pageLabel.text = (page + 1) + " / " + pages;
             var status = ProposalStatus.From(bridge.Rows, bridge.Busy, bridge.Settings.OrderMode);
             addButton.interactable = status.CanAdd && bridge.CanManage;
-            addButton.GetComponentInChildren<TMP_Text>().text = status.Button;
-            actionExplanation.text = bridge.CanManage ? status.Explanation : "El anfitrión debe habilitar tu permiso de compras para modificar el pedido.";
-            modeLabel.text = bridge.Settings.OrderMode == OrderMode.FillShelves ? "Pedido: llenar estantes" : "Pedido: por umbrales";
-            bool sparse = bridge.Rows.Any(r => r.Product.HistoryDays > 0 && r.Product.FirstHistoryDay < bridge.Day - bridge.Settings.LookbackDays);
-            note.text = (string.IsNullOrEmpty(bridge.RemoteStatus) ? message : bridge.RemoteStatus) + "\n" + (string.IsNullOrEmpty(bridge.HistoryWarning) ? "Media: últimos " + bridge.Settings.LookbackDays + " días con datos." + (sparse ? " Historial con huecos: revisa las fechas en Detalle." : "") + " Pend./lista: u. pagadas / en lista. 0*: presupuesto." : bridge.HistoryWarning);
+            addButton.GetComponentInChildren<TMP_Text>().text = status.CanAdd ? "Preparar " + boxes + " cajas · " + Money(cost) : status.Button;
+            actionExplanation.text = bridge.CanManage ? (status.CanAdd ? "Se añadirán a la lista compartida. La compra se confirma después en Productos." : status.Explanation) : "Esperando conexión o permiso de compras del anfitrión.";
+            modeLabel.text = bridge.Settings.OrderMode == OrderMode.FillShelves ? "Modo: llenar estantes" : "Modo: consumo de los últimos días";
+            emptyState.gameObject.SetActive(visible.Count == 0);
+            emptyState.text = query.Length > 0 ? "No hay productos con ese nombre.\nPrueba otra palabra o cambia a Vista: todos." : buyingOnly ?
+                "No hay productos pendientes en esta vista.\n" + status.Explanation + "\nUsa Vista: todos para revisar las existencias." : "Todavía no hay productos para mostrar.";
+            string context = !string.IsNullOrEmpty(bridge.RemoteStatus) ? bridge.RemoteStatus : !string.IsNullOrEmpty(EmployeeCargoPersistence.Status) ? EmployeeCargoPersistence.Status : message;
+            note.text = context + "\n" + (string.IsNullOrEmpty(bridge.HistoryWarning) ? "En tienda: unidades / capacidad. Pendiente: mercancía pagada. Lista: cajas aún sin comprar." : bridge.HistoryWarning);
+        }
+
+        private TMP_Text SummaryCard(string label, float x, float y, float width)
+        {
+            var card = Rect(root.transform, label, x, y, width, 54);
+            card.gameObject.AddComponent<Image>().color = new Color(.1f, .19f, .135f);
+            Text(card, "Label", label.ToUpperInvariant(), 10, 4, width - 20, 17, 11, muted);
+            return Text(card, "Value", "", 10, 23, width - 20, 25, 16, white);
+        }
+
+        private void ShowHelp()
+        {
+            var body = Modal("Comprar con menos pasos");
+            var help = Text(body, "Help", "1. Elige el modo de compra y ajusta cuándo avisar y hasta dónde reponer.\n2. Revisa Por comprar: ya se descuenta todo lo que hay en la tienda, almacén, cajas y manos.\n3. Prepara la lista. Revisa y confirma la compra en Productos. No se gasta dinero automáticamente.\n\nEn tienda: unidades colocadas / capacidad de los estantes etiquetados.\nAlcanza para: días estimados con las existencias totales y las ventas de días completos.\nPendiente: unidades ya pagadas que están de camino. Lista: cajas que aún no habéis comprado.\nSin historial: usa unidades o cajas, o el modo Llenar estantes.\n\nLa lista y los ajustes se comparten entre los dos. Si cambian mientras editas, vuelve a abrirlos.\nEn Detalle puedes ver todas las ubicaciones, el tamaño de cada caja y la regla del producto.", 24, 56, 970, 310, 17, white);
+            help.textWrappingMode = TextWrappingModes.Normal;
+            Button(body, showLocked ? "Ocultar productos bloqueados" : "Mostrar productos bloqueados", 24, 382, 420, 38, () => { showLocked = !showLocked; CloseModal(); Refresh(); });
+            Button(body, "Entendido", 724, 382, 268, 38, CloseModal);
         }
 
         private string RuleText(ProductRule r)
@@ -252,12 +278,13 @@ namespace InventarioCompras
         {
             var row = Rect(content, "Row" + index, 4, index * 34, 1098, 33);
             var bg = row.gameObject.AddComponent<Image>(); bg.color = index % 2 == 0 ? new Color(.10f, .18f, .13f, .75f) : new Color(.075f, .14f, .10f, .8f);
-            bg.raycastTarget = false;
+            bg.raycastTarget = true;
             var view = new VisualRow { Root = row.gameObject, Cells = new TMP_Text[widths.Length - 1] };
             float x = 0;
             for (int i = 0; i < widths.Length - 1; i++)
             {
-                view.Cells[i] = Text(row, "Cell" + i, "", x + 3, 1, widths[i] - 6, 31, 13, white);
+                view.Cells[i] = Text(row, "Cell" + i, "", x + 3, 1, widths[i] - 6, 31, 14, white);
+                if (i == 6) { view.Cells[i].enableAutoSizing = true; view.Cells[i].fontSizeMin = 10; view.Cells[i].fontSizeMax = 14; }
                 x += widths[i];
             }
             view.RuleLabel = Button(row, "Regla", x + 2, 2, widths[widths.Length - 1] - 8, 29, () => ShowProduct(view.Id)).GetComponentInChildren<TMP_Text>();
@@ -272,20 +299,30 @@ namespace InventarioCompras
             var p = row.Product;
             var copy = bridge.CopySettings();
             if (!copy.Rules.TryGetValue(id, out var rule)) { rule = new ProductRule(); copy.Rules[id] = rule; }
-            var body = Modal("Detalle y regla · " + p.Name);
+            var body = Modal("Existencias y compra · " + p.Name);
             Text(body, "Stock", "Estantes: " + p.Shelf + "/" + p.ShelfCapacity + " u.  ·  Faltan " + p.ShelfMissing + " para llenarlos  ·  Almacén: " + p.Storage + " u.\nTotal físico: " + p.Stock + " u.  ·  Sueltas: " + p.Loose + "  ·  Vehículos: " + p.InVehicles + "  ·  En manos: " + p.Carried + "\nPagadas por llegar: " + p.IncomingUnits + " u.  ·  En lista: " + p.CartBoxes + " cajas  ·  Caja: " + p.UnitsPerBox + " u. / " + Money(p.BoxPrice), 24, 49, 970, 62, 14, white);
             Text(body, "Demand", "Hoy: " + p.SoldToday + " u.  ·  Media: " + N(p.AverageSold) + " u./día (" + p.HistoryDays + " días, del " + p.FirstHistoryDay + " al " + p.LastHistoryDay + ")  ·  Cobertura: " + (row.Coverage.HasValue ? N(row.Coverage.Value) + " días" : "sin estimación") + "\nCompra: mínimo " + N(row.MinimumUnits) + " u. → objetivo " + N(row.TargetUnits) + " u.  ·  " + row.Reason + "\n" + (p.HistoryDays < 3 ? "Historial escaso. " : "") + (p.LastHistoryDay > 0 && p.LastHistoryDay < bridge.Day - 1 ? "Datos antiguos. " : "") + "Las roturas de stock pueden reducir la media observada.", 24, 115, 970, 56, 14, muted);
             TMP_Text trackLabel = null, useLabel = null, unitLabel = null;
-            trackLabel = Button(body, "Seguimiento", 24, 181, 310, 34, () => { rule.Tracking = (Tracking)(((int)rule.Tracking + 1) % 3); trackLabel.text = "Seguimiento: " + TrackName(rule.Tracking); }).GetComponentInChildren<TMP_Text>();
-            trackLabel.text = "Seguimiento: " + TrackName(rule.Tracking);
-            useLabel = Button(body, "Usar regla global", 348, 181, 310, 34, () => { rule.UseGlobal = !rule.UseGlobal; useLabel.text = rule.UseGlobal ? "Usar regla global: sí" : "Usar regla global: no"; }).GetComponentInChildren<TMP_Text>();
-            useLabel.text = rule.UseGlobal ? "Usar regla global: sí" : "Usar regla global: no";
-            unitLabel = Button(body, UnitName(rule.Unit), 672, 181, 320, 34, () => { rule.Unit = (RuleUnit)(((int)rule.Unit + 1) % 3); unitLabel.text = "Unidad de la regla: " + UnitName(rule.Unit); }).GetComponentInChildren<TMP_Text>();
-            unitLabel.text = "Unidad de la regla: " + UnitName(rule.Unit);
-            Text(body, "MinLabel", "Avisar cuando quede menos de", 24, 225, 440, 26, 17, white);
-            var min = Input(body, "Mínimo", N(rule.Minimum), 24, 257, 440, 37, true);
-            Text(body, "TargetLabel", "Pedir hasta alcanzar", 510, 225, 480, 26, 17, white);
-            var target = Input(body, "Objetivo", N(rule.Target), 510, 257, 480, 37, true);
+            TMP_InputField min = null, target = null; Button unitButton = null; Action syncRule = null;
+            if (rule.UseGlobal) { rule.Unit = copy.Unit; rule.Minimum = copy.Minimum; rule.Target = copy.Target; }
+            trackLabel = Button(body, "Seguimiento", 24, 181, 310, 34, () => { rule.Tracking = (Tracking)(((int)rule.Tracking + 1) % 3); trackLabel.text = "Incluir en compras: " + TrackName(rule.Tracking); }).GetComponentInChildren<TMP_Text>();
+            trackLabel.text = "Incluir en compras: " + TrackName(rule.Tracking);
+            useLabel = Button(body, "Usar regla global", 348, 181, 310, 34, () => { rule.UseGlobal = !rule.UseGlobal; syncRule?.Invoke(); }).GetComponentInChildren<TMP_Text>();
+            useLabel.text = rule.UseGlobal ? "Usar ajustes de la tienda" : "Personalizar este producto";
+            unitButton = Button(body, UnitName(rule.Unit), 672, 181, 320, 34, () => { rule.Unit = (RuleUnit)(((int)rule.Unit + 1) % 3); unitLabel.text = "Medir en: " + UnitName(rule.Unit); });
+            unitLabel = unitButton.GetComponentInChildren<TMP_Text>();
+            unitLabel.text = "Medir en: " + UnitName(rule.Unit);
+            Text(body, "MinLabel", "Pedir cuando quede menos de…", 24, 225, 440, 26, 17, white);
+            min = Input(body, "Mínimo", N(rule.Minimum), 24, 257, 440, 37, true);
+            Text(body, "TargetLabel", "Comprar hasta tener…", 510, 225, 480, 26, 17, white);
+            target = Input(body, "Objetivo", N(rule.Target), 510, 257, 480, 37, true);
+            syncRule = () => {
+                useLabel.text = rule.UseGlobal ? "Usar ajustes de la tienda" : "Personalizar este producto";
+                min.interactable = target.interactable = unitButton.interactable = !rule.UseGlobal;
+                unitLabel.text = "Medir en: " + UnitName(rule.UseGlobal ? copy.Unit : rule.Unit);
+                if (rule.UseGlobal) { min.text = N(copy.Minimum); target.text = N(copy.Target); unitLabel.text = "Medir en: " + UnitName(copy.Unit); }
+            };
+            syncRule();
             Text(body, "Explanation", "Días usa la media de ventas; unidades y cajas permiten fijar reservas sin historial.\nLas cajas se compran completas y se descuentan todas las existencias, llegadas pendientes y lista actual.", 24, 312, 970, 48, 15, muted);
             var error = Text(body, "Error", "", 24, 363, 680, 47, 14, accent);
             Button(body, "Guardar", 724, 382, 268, 38, () => {
@@ -297,17 +334,17 @@ namespace InventarioCompras
         private void ShowGlobalSettings()
         {
             var s = bridge.CopySettings();
-            var body = Modal("Ajustes de inventario y compras · " + bridge.StoreName);
+            var body = Modal("Cuándo y cuánto comprar · " + bridge.StoreName);
             Text(body, "Hint", "Se aplican a esta partida. Las reglas personalizadas de cada producto se conservan.", 24, 53, 970, 27, 16, muted);
             TMP_Text unitLabel = null;
             unitLabel = Button(body, "Unidad", 24, 96, 300, 34, () => { s.Unit = (RuleUnit)(((int)s.Unit + 1) % 3); unitLabel.text = "Regla global: " + UnitName(s.Unit); }).GetComponentInChildren<TMP_Text>();
             unitLabel.text = "Regla global: " + UnitName(s.Unit);
-            var min = SettingField(body, "Mínimo para avisar", N(s.Minimum), 350, 91, 300);
-            var target = SettingField(body, "Objetivo al pedir", N(s.Target), 680, 91, 310);
-            var lookback = SettingField(body, "Días de historial (1–30)", s.LookbackDays.ToString(), 24, 174, 300);
+            var min = SettingField(body, "Pedir al bajar de…", N(s.Minimum), 350, 91, 300);
+            var target = SettingField(body, "Reponer hasta…", N(s.Target), 680, 91, 310);
+            var lookback = SettingField(body, "Calcular ventas con los últimos… días", s.LookbackDays.ToString(), 24, 174, 300);
             var maxBoxes = SettingField(body, "Máximo de cajas por producto", s.MaxBoxesPerProduct.ToString(), 350, 174, 300);
-            var reserve = SettingField(body, "Dinero que quieres conservar", N(s.CashReserve), 680, 174, 310);
-            var budget = SettingField(body, "Presupuesto total del pedido (0 = sin límite)", N(s.OrderBudget), 24, 257, 626);
+            var reserve = SettingField(body, "Dinero que quieres dejar sin gastar", N(s.CashReserve), 680, 174, 310);
+            var budget = SettingField(body, "Tope del pedido, incluida la lista (0 = sin tope)", N(s.OrderBudget), 24, 257, 626);
             Text(body, "Info", "El presupuesto incluye lo que ya está en la lista.\nSe priorizan los productos con menor cobertura.\nLa propuesta nunca compra automáticamente.", 680, 260, 310, 74, 14, muted);
             var error = Text(body, "Error", "", 24, 359, 680, 59, 14, accent);
             Button(body, "Guardar ajustes", 724, 382, 268, 38, () => {
@@ -396,7 +433,7 @@ namespace InventarioCompras
         private static string N(double n) => n.ToString("0.##", ES);
         private static string Money(double n) => "$" + n.ToString("N2", ES);
         private static string UnitName(RuleUnit unit) => unit == RuleUnit.Days ? "días" : unit == RuleUnit.Units ? "unidades" : "cajas";
-        private static string TrackName(Tracking tracking) => tracking == Tracking.Automatic ? "automático" : tracking == Tracking.Included ? "incluir" : "excluir";
+        private static string TrackName(Tracking tracking) => tracking == Tracking.Automatic ? "automático" : tracking == Tracking.Included ? "sí" : "no";
         private static string Escape(string value) => value.Replace("<", "‹").Replace(">", "›");
 
         public void Dispose()

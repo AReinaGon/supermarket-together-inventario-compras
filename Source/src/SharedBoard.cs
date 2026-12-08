@@ -18,7 +18,7 @@ namespace InventarioCompras
         internal static SharedBoard Instance;
         internal static int InternalCartDepth;
         internal static bool Mirroring;
-        private const string Capability = "InventarioComprasBoard", Protocol = "1:0.4.1";
+        private const string Capability = "InventarioComprasBoard", Protocol = "1:0.6.0";
         private Plugin plugin;
         private GameBridge bridge;
         private NetworkConnection connection;
@@ -42,7 +42,8 @@ namespace InventarioCompras
             public int LastSequence;
             public BoardResult Result;
         }
-        public string Status { get; private set; } = "Pizarra compartida: conectando con el anfitrión…";
+        private string status = "Conectando con la tienda del anfitrión…";
+        public string Status { get => snapshot != null && Time.unscaledTime - lastSnapshot > 5 ? "Actualizando la conexión… Tus ajustes abiertos se conservan." : status; private set => status = value; }
         public int SettingsRevision => NetworkServer.active ? versions.SettingsRevision : snapshot?.SettingsRevision ?? 0;
         public bool CanManage => snapshot != null && snapshot.CanManage && Time.unscaledTime - lastSnapshot < 10;
         public bool RemoteBusy => pending != null || snapshot == null || snapshot.Busy || Time.unscaledTime - lastSnapshot >= 10;
@@ -105,8 +106,8 @@ namespace InventarioCompras
         public bool TrySnapshot(out BoardSnapshot current)
         { current = snapshot; return supported && current != null && Time.unscaledTime - lastSnapshot < 10; }
 
-        public void SettingsChanged() { versions.SettingsChanged(); nextPublish = 0; }
-        internal void CartChanged() { versions.CartChanged(); nextPublish = 0; }
+        public void SettingsChanged() { versions.SettingsChanged(); bridge.Invalidate(); nextPublish = 0; }
+        internal void CartChanged() { versions.CartChanged(); bridge.Invalidate(); nextPublish = 0; }
 
         private static PlayerNetwork Player(NetworkIdentity identity) => identity ? identity.GetComponent<PlayerNetwork>() ?? identity.GetComponentInChildren<PlayerNetwork>() : null;
         private static bool MayManage(NetworkConnectionToClient client)

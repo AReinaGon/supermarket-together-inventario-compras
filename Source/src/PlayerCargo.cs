@@ -15,11 +15,13 @@ namespace InventarioCompras
     {
         internal static PlayerCargo Instance;
         private const string Capability = "InventarioComprasCargo";
-        private const string Protocol = "2:0.4.1";
+        private const string Protocol = "2:0.6.0";
         private readonly Dictionary<int, Peer> peers = new Dictionary<int, Peer>();
         private NetworkConnection clientConnection;
-        private bool serverRegistered, clientReady, applying, saveFrozen;
-        private int sequence, revision, completedSequence, appliedEpoch, freezeEpoch, handGeneration;
+        private bool serverRegistered, clientReady, applying;
+        private readonly CargoSaveSession saveSession = new CargoSaveSession();
+        private bool saveFrozen => saveSession.Frozen;
+        private int sequence, revision, completedSequence, appliedEpoch, handGeneration;
         private int confirmedSequence = -1, confirmedEpoch = -1;
         private int[] products = Array.Empty<int>(), quantities = Array.Empty<int>();
         private Pending pending;
@@ -27,8 +29,10 @@ namespace InventarioCompras
         private float nextHandshake, nextRetry, nextServerAudit;
         private bool hostSupported;
         private int saveEpoch;
-        internal static bool BlockLocalInput => Instance && (Instance.pending != null || Instance.applying || Instance.saveFrozen);
-        internal static bool BlockMovement => Instance && Instance.saveFrozen;
+        private uint localIdentity;
+        private int serverWorld;
+        internal static bool BlockLocalInput => Instance && (Instance.pending != null || Instance.applying || Instance.saveFrozen ||
+            (Instance.hostSupported && !Instance.clientReady && Plugin.PlayerCarryEnabled.Value));
 
         private sealed class Pending { public CargoRequest Request; }
         private sealed class Peer
@@ -39,7 +43,7 @@ namespace InventarioCompras
             public Vector3 Position;
             public int LastSequence;
             public CargoReply LastReply;
-            public bool Transition, SnapshotReceived;
+            public bool Transition, SnapshotReceived, SavePrepared;
             public int HandEquipped, HandProduct, HandUnits, AwaitEpoch;
             public CargoBox Snapshot;
             public readonly List<Transfer> RecoverStored = new List<Transfer>();
@@ -61,12 +65,16 @@ namespace InventarioCompras
                 serverRegistered = true;
             }
             if (!NetworkServer.active && serverRegistered) { peers.Clear(); serverRegistered = false; }
-            if (!ReferenceEquals(clientConnection, NetworkClient.connection))
+            int currentWorld = NetworkServer.active && GameData.Instance ? GameData.Instance.GetInstanceID() : 0;
+            if (serverWorld != currentWorld) { peers.Clear(); serverWorld = currentWorld; clientReady = false; localIdentity = uint.MaxValue; }
+            uint identity = NetworkClient.localPlayer ? NetworkClient.localPlayer.netId : 0;
+            if (!ReferenceEquals(clientConnection, NetworkClient.connection) || identity != localIdentity)
             {
+                localIdentity = identity;
                 clientConnection = NetworkClient.connection;
-                clientReady = false; pending = null; applying = saveFrozen = false;
+                clientReady = false; pending = null; applying = false; saveSession.Reset();
                 handGeneration++;
-                sequence = revision = completedSequence = appliedEpoch = freezeEpoch = 0;
+                sequence = revision = completedSequence = appliedEpoch = 0;
                 confirmedSequence = confirmedEpoch = -1;
                 products = quantities = Array.Empty<int>();
                 ResetControls();
@@ -130,6 +138,11 @@ namespace InventarioCompras
             if (peer != null) DropStored(peer);
             peer = new Peer { Connection = connection, Player = player, Position = player.transform.position };
             peers[connection.connectionId] = peer;
+            if (EmployeeCargo.SaveDepth > 0)
+            {
+                peer.AwaitEpoch = saveEpoch;
+                connection.Send(State(peer, 0, false, "Esperando confirmación de la carga para guardar…", 2, saveEpoch));
+            }
             return peer;
         }
 
@@ -182,7 +195,8 @@ namespace InventarioCompras
                 }
                 if (request.Action == 4)
                 {
-                    if (request.Epoch == peer.AwaitEpoch && EmployeeCargo.SaveDepth > 0)
+                    if (request.Epoch == peer.AwaitEpoch && EmployeeCargo.SaveDepth > 0 && !peer.SnapshotReceived &&
+                        (request.Equipped != 1 || ValidBox(request.Product, request.Units)))
                     {
                         peer.Snapshot = request.Equipped == 1 && ValidBox(request.Product, request.Units) ? new CargoBox(request.Product, request.Units, 0) : null;
                         peer.SnapshotReceived = true;
@@ -238,13 +252,13 @@ namespace InventarioCompras
             if (reply.Kind == 4) { confirmedSequence = reply.Sequence; confirmedEpoch = reply.Epoch; return; }
             if (reply.Kind == 2)
             {
-                if (reply.Epoch <= freezeEpoch) return;
-                freezeEpoch = reply.Epoch; saveFrozen = true; notice = "Guardando la carga…";
+                if (!saveSession.Begin(reply.Epoch)) return;
+                notice = "Guardando la carga…";
                 StartCoroutine(FreezeSnapshot(reply.Epoch)); return;
             }
+            if (reply.Kind == 3) { if (saveSession.End(reply.Epoch)) notice = reply.Message; return; }
             if (reply.Revision < revision) return;
             revision = reply.Revision; products = reply.Products ?? Array.Empty<int>(); quantities = reply.Quantities ?? Array.Empty<int>();
-            if (reply.Kind == 3) { saveFrozen = false; notice = reply.Message; return; }
             bool matches = pending != null && pending.Request.Sequence == reply.Sequence;
             if (matches && !reply.HandChanged && pending.Request.Action == 5 && reply.Message != null && reply.Message.Contains("sincroniz"))
             {
@@ -279,7 +293,17 @@ namespace InventarioCompras
                 player.extraParameter1 = reply.Product; player.extraParameter2 = reply.Units;
                 if (reply.Equipped == 1)
                 {
-                    while (player && generation == handGeneration && (!player.instantiatedOBJ || !player.instantiatedOBJ.transform.Find("Canvas/Image"))) yield return null;
+                    float repairAt = Time.unscaledTime + 2;
+                    while (player && generation == handGeneration && (!player.instantiatedOBJ || !player.instantiatedOBJ.transform.Find("Canvas/Image")))
+                    {
+                        if (Time.unscaledTime >= repairAt)
+                        {
+                            repairAt = Time.unscaledTime + 3;
+                            notice = "Recuperando la caja en mano… Puedes seguir caminando.";
+                            player.StartCoroutine((IEnumerator)AccessTools.Method(typeof(PlayerNetwork), "ChangeEquipment").Invoke(player, new object[] { 1 }));
+                        }
+                        yield return null;
+                    }
                     if (player && generation == handGeneration)
                     {
                         player.UpdateBoxContents(reply.Product);
@@ -293,7 +317,13 @@ namespace InventarioCompras
                 {
                     NetworkClient.Send(new CargoRequest { Action = 3, Sequence = reply.Sequence, Revision = revision, Epoch = reply.Epoch });
                     while (player && ReferenceEquals(connection, clientConnection) && generation == handGeneration &&
-                        (confirmedSequence != reply.Sequence || confirmedEpoch != reply.Epoch || player.equippedItem != reply.Equipped)) yield return null;
+                        (confirmedSequence != reply.Sequence || confirmedEpoch != reply.Epoch || player.equippedItem != reply.Equipped))
+                    {
+                        // Retrying the same confirmation never transfers inventory again.
+                        if (Time.unscaledTime >= nextRetry)
+                        { nextRetry = Time.unscaledTime + 2; NetworkClient.Send(new CargoRequest { Action = 3, Sequence = reply.Sequence, Revision = revision, Epoch = reply.Epoch }); }
+                        yield return null;
+                    }
                     if (player && generation == handGeneration)
                     {
                         player.extraParameter1 = reply.Product; player.extraParameter2 = reply.Units;
@@ -306,28 +336,41 @@ namespace InventarioCompras
 
         private IEnumerator FreezeSnapshot(int epoch)
         {
-            while (pending != null || applying) yield return null;
+            var connection = clientConnection;
+            int generation = saveSession.Generation;
+            while (pending != null || applying)
+            {
+                if (!saveSession.IsCurrent(epoch, generation) || !ReferenceEquals(connection, clientConnection)) yield break;
+                yield return null;
+            }
             var player = LocalPlayer;
-            if (!player || !NetworkClient.ready || epoch != freezeEpoch) yield break;
-            if (FirstPersonController.Instance) FirstPersonController.Instance.allowPlayerInput = false;
+            if (!player || !NetworkClient.ready || !saveSession.IsCurrent(epoch, generation) || !ReferenceEquals(connection, clientConnection)) yield break;
             NetworkClient.Send(new CargoRequest { Action = 4, Epoch = epoch, Equipped = player.equippedItem, Product = player.extraParameter1, Units = player.extraParameter2 });
         }
 
-        internal static IEnumerator PrepareSave()
+        internal static IEnumerator PrepareSave(Action<bool> completed)
         {
             var self = Instance;
-            if (!self || !NetworkServer.active) yield break;
+            if (!self || !NetworkServer.active) { completed(true); yield break; }
             int epoch = ++self.saveEpoch;
             foreach (var peer in self.peers.Values.ToArray())
             {
-                peer.AwaitEpoch = epoch; peer.SnapshotReceived = false; peer.Snapshot = null;
+                peer.AwaitEpoch = epoch; peer.SnapshotReceived = peer.SavePrepared = false; peer.Snapshot = null;
                 peer.RecoverStored.Clear(); peer.RecoverHand = null;
                 if (peer.Player) peer.Connection.Send(State(peer, 0, false, "Guardando la carga…", 2, epoch));
             }
-            float deadline = Time.realtimeSinceStartup + 5;
+            float deadline = Time.realtimeSinceStartup + 10;
             while (Time.realtimeSinceStartup < deadline && self.peers.Values.Any(p => p.AwaitEpoch == epoch && p.Player && !p.SnapshotReceived)) yield return null;
+            if (!self || !NetworkServer.active) yield break;
+            if (self.peers.Values.Any(p => p.AwaitEpoch == epoch && p.Player && !p.SnapshotReceived))
+            {
+                self.notice = "Guardado aplazado: esperando la carga de un jugador. Se reintentará.";
+                Plugin.Log.LogWarning(self.notice);
+                completed(false); yield break;
+            }
             foreach (var peer in self.peers.Values.ToArray())
             {
+                peer.SavePrepared = true;
                 self.DropStored(peer, true);
                 bool handChanged = peer.SnapshotReceived && peer.Snapshot != null && peer.Player;
                 if (handChanged)
@@ -338,6 +381,7 @@ namespace InventarioCompras
                 peer.LastReply = State(peer, 0, handChanged, "Guardando la carga; se restaurará al terminar.", 1, epoch * 2);
                 if (peer.Player) peer.Connection.Send(peer.LastReply);
             }
+            completed(true);
         }
 
         internal static void EndSave()
@@ -346,16 +390,18 @@ namespace InventarioCompras
             foreach (var peer in Instance.peers.Values)
             {
                 if (!peer.Player) continue;
+                bool wasPrepared = peer.SavePrepared;
                 try
                 {
+                if (!peer.SavePrepared) continue; // An aborted handshake must not replace an in-flight hand reply.
                 foreach (var transfer in peer.RecoverStored)
-                    if (PhysicalMatches(transfer) && peer.Inventory.Store(transfer.Box, peer.Inventory.Revision))
-                        GameData.Instance.GetComponent<NetworkSpawner>().EmployeeDestroyBox(transfer.Physical);
+                    if (PhysicalMatches(transfer))
+                        peer.Inventory.Store(transfer.Box, peer.Inventory.Revision, () => WorldBoxOwnership.Consume(transfer.Physical.GetComponent<BoxData>()));
                 bool handChanged = peer.RecoverHand != null && peer.Player.equippedItem == 0 && PhysicalMatches(peer.RecoverHand);
                 if (handChanged)
                 {
+                    WorldBoxOwnership.Consume(peer.RecoverHand.Physical.GetComponent<BoxData>());
                     SetHand(peer, peer.RecoverHand.Box);
-                    GameData.Instance.GetComponent<NetworkSpawner>().EmployeeDestroyBox(peer.RecoverHand.Physical);
                 }
                 peer.RecoverStored.Clear(); peer.RecoverHand = null;
                 peer.LastReply = State(peer, 0, handChanged, "Guardado terminado; carga restaurada.", 1, Instance.saveEpoch * 2 + 1);
@@ -364,8 +410,9 @@ namespace InventarioCompras
                 catch (Exception ex) { Plugin.Log.LogError("No se pudo restaurar toda la carga después de guardar: " + ex); }
                 finally
                 {
+                    peer.SavePrepared = false;
                     if (peer.Player && NetworkServer.connections.ContainsKey(peer.Connection.connectionId))
-                        peer.Connection.Send(State(peer, 0, false, "Guardado terminado; puedes continuar.", 3, Instance.saveEpoch));
+                        peer.Connection.Send(State(peer, 0, false, wasPrepared ? "Guardado terminado; puedes continuar." : "Guardado aplazado: se reintentará. Puedes continuar.", 3, Instance.saveEpoch));
                 }
             }
         }
@@ -385,9 +432,8 @@ namespace InventarioCompras
         private static bool PhysicalMatches(Transfer transfer)
         {
             if (transfer == null || !transfer.Physical) return false;
-            var identity = transfer.Physical.GetComponent<NetworkIdentity>();
             var box = transfer.Physical.GetComponent<BoxData>();
-            return identity && identity.netId != 0 && box && box.productID == transfer.Box.Product && box.numberOfProducts == transfer.Box.Units;
+            return WorldBoxOwnership.Available(box) && box.productID == transfer.Box.Product && box.numberOfProducts == transfer.Box.Units;
         }
 
         private void DropStored(Peer peer, bool recover = false)
@@ -425,12 +471,6 @@ namespace InventarioCompras
         private void OnDestroy() { CloseSelector(); if (Instance == this) Instance = null; }
     }
 
-    [HarmonyPatch(typeof(FirstPersonController), "Update")]
-    internal static class PlayerCargoInputPatch
-    {
-        [HarmonyPostfix]
-        private static void Postfix(FirstPersonController __instance) { if (PlayerCargo.BlockMovement) __instance.allowPlayerInput = false; }
-    }
     [HarmonyPatch(typeof(PlayerNetwork), "Update")]
     internal static class PlayerCargoHeldInputPatch
     {

@@ -1,11 +1,8 @@
-﻿Inventario y compras 0.4.1
-Compilacion: 0 errores, 0 advertencias.
-Logica y mensajes: 26311 comprobaciones correctas.
-Historial nativo real leido en modo de solo lectura.
-Codec de carga y pizarra probado con la DLL Mirror del juego.
-Simulaciones: capacidad seis, conservacion por producto, recogida y seleccion.
-Revisiones: compra/lista desactualizada, cambios concurrentes de ajustes y sesiones distintas.
-Politica de empleados: descanso, cambio de tarea, despido y huelga; esperas normales conservan la carga.
-Los parches y la pizarra 0.4.1 no se han probado aun ejecutandose en el juego.
-Pendiente: prueba de ambos PCs, compras compartidas, guardado y descarga real de empleados.
-No se han modificado los guardados para preparar este paquete.
+﻿Inventario y compras 0.6.0 — validacion sin iniciar el juego
+Compilacion Release: 0 errores, 0 advertencias.
+163884 comprobaciones de logica, recuperacion, mensajes, pedidos e historial correctas.
+Historial nativo real: solo lectura. 56 archivos originales de guardado sin cambios.
+38 metodos objetivo presentes; patron IL del limite de cajas del autoguardado verificado.
+Se sustituyen los destinos fisicos por callbacks controlados en las pruebas.
+No se ejecutaron Unity, la navegacion ni el ciclo nativo de guardado/carga en esta entrega.
+Pendiente: PRUEBA-RAPIDA.txt, incluidas las comprobaciones en dos PCs.

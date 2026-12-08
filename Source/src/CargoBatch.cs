@@ -35,6 +35,15 @@ namespace InventarioCompras
             boxes.Add(box); return true;
         }
         public void Remove(CargoBox box) => boxes.Remove(box);
+        public void ReleaseExcess(int totalCapacity, Action<CargoBox> destination)
+        {
+            if (totalCapacity < 1) throw new ArgumentOutOfRangeException(nameof(totalCapacity));
+            while (Count > totalCapacity - 1)
+            {
+                var box = boxes[boxes.Count - 1];
+                destination(box); boxes.RemoveAt(boxes.Count - 1);
+            }
+        }
         public void ReplaceForRestore(IEnumerable<CargoBox> restored)
         {
             var next = restored.ToList();

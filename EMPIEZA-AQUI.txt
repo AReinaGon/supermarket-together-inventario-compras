@@ -1,28 +1,17 @@
-﻿INSTALAR INVENTARIO Y COMPRAS 0.4.1
-Supermarket Together - Windows x64 - Steam
+﻿INSTALAR INVENTARIO Y COMPRAS 0.6.0
 
-1. Descarga InventarioCompras-0.4.1-Windows.zip desde la pagina de la version.
-2. Usa Extraer todo y abre la carpeta extraida.
-3. Guarda y cierra Supermarket Together.
-4. Ejecuta Instalar.cmd. Espera al mensaje Instalacion completada.
-5. El anfitrion y los invitados necesitan esta misma version y reiniciar el juego.
-6. El anfitrion abre su partida; los invitados se unen normalmente.
+1. Extrae todo el ZIP.
+2. Guarda y cierra Supermarket Together.
+3. Ejecuta Instalar.cmd y espera "Instalacion completada".
+4. Anfitrion e invitados necesitan 0.6.0 y reiniciar el juego.
+5. El anfitrion abre su partida y el invitado se une normalmente.
 
-La seccion Inventario y compras aparece en la pizarra del juego tambien para invitados.
-La lista de compra se comparte entre los PCs con el mod. Preparar una propuesta no compra:
-confirma expresamente el pedido desde Productos.
+Jugadores: seis cajas, inventario visible abajo a la derecha, clic para recoger,
+rueda para cambiar y una tecla libre cercana a WASD para elegir.
+Solo Almacenamiento lleva tres cajas. Los demas empleados llevan una.
+Al cambiar de tarea devuelve todo a huecos compatibles; si estan llenos, a sobrantes.
+La pizarra conserva las metricas y la lista de compra compartida.
+Preparar una propuesta no compra: confirma en Productos.
 
-Para recoger varias cajas sueltas, usa el clic habitual. La rueda cambia de caja.
-El indicador muestra una tecla libre cerca de WASD: pulsar para cambiar o mantener para elegir.
-Al descargar sale la siguiente caja. F6 y F7 no se usan.
-
-Los empleados liberan sus cajas antes del descanso o cambio de tarea. Si se bloquean
-30 segundos sin avanzar con carga, dejan las cajas recuperables y reinician la tarea.
-
-COMPROBAR.cmd revisa el paquete sin instalar.
-Desactivar.cmd desactiva el mod con el juego cerrado.
-El instalador crea una copia de TUS partidas y mods anteriores en Backups.
-Si falta BepInEx, descarga la version oficial fijada y comprueba su SHA256.
-Registro para diagnostico: carpeta del juego/BepInEx/LogOutput.log.
-
-Experimental: las funciones nuevas de 0.4.1 necesitan prueba dentro de una partida.
+COMPROBAR.cmd revisa sin instalar. Backups contiene la copia previa de este PC.
+Consulta PRUEBA-RAPIDA.txt para probar esta entrega y README.md para los detalles.

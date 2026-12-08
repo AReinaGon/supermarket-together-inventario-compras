@@ -1,0 +1,50 @@
+# Pruebas sin iniciar Supermarket Together
+
+El proyecto ejecuta directamente las clases de producción que gestionan inventarios,
+recuperación, sesiones de guardado, cancelación de operaciones visuales, mensajes de
+Mirror, compras e historial. No inicia Unity ni abre la partida.
+
+Desde la carpeta del código fuente, con el SDK .NET 8 y el juego instalado:
+
+```powershell
+dotnet run --project tests/Tests.csproj -c Release -- test-results/history-test.json
+```
+
+Puede añadirse como segundo argumento un archivo `StoreFileNstats.es3`. Se lee
+únicamente. El primer argumento es un archivo temporal que las pruebas crean y
+sobrescriben; debe quedar dentro de una carpeta de pruebas.
+
+`GameDir` puede configurarse mediante `-p:GameDir=...` si la instalación está en otra
+ruta. Se usan las bibliotecas locales de Mirror y Newtonsoft del juego para probar
+la codificación real de los mensajes; no se redistribuyen esas bibliotecas.
+
+## Cobertura añadida en 0.6.0
+
+- Interrupción de la recuperación antes y después de cada caja, con guardado JSON,
+  carga y reintentos; conservación de unidades y cajas vacías.
+- Continuidad de la recuperación en el suelo si vuelve el antiguo empleado.
+- Conservación de cargas antiguas de seis cajas, tres para almacenamiento, una
+  para los demás trabajos y seis para cada jugador.
+- Devolución a huecos de almacén compatibles, preferencia por etiquetas del mismo
+  producto, almacén lleno, cajas vacías y huecos visualmente ocupados.
+- Dos jugadores alternando recogidas, selección de caja, reposición, descarga,
+  peticiones con revisión antigua y destinos que fallan. Se comprueba cada unidad
+  y que cada caja conserva exactamente un propietario.
+- Cancelación de corutinas sustituidas, destrucción del jugador y errores visuales.
+- Mensajes de inicio y final de guardado repetidos o antiguos; cancelación de una
+  instantánea pendiente al terminar el guardado o cambiar de partida.
+- Confirmaciones de guardado ausentes, reintentos sin escribir datos incompletos,
+  guardados simultáneos, cierre del mundo y liberación de bloqueos ante errores.
+- Límites de compra que incluyen la lista existente, pulsaciones repetidas y textos
+  que distinguen presupuesto insuficiente de lista llena.
+
+Las secuencias aleatorias usan semillas fijas para reproducir los fallos.
+
+## Límites
+
+Estas pruebas verifican la lógica y los mensajes serializados; los callbacks de
+creación y destrucción física se sustituyen por destinos controlados. No prueban la
+animación de Unity, el resultado físico de `NetworkServer.Spawn`, la navegación de
+los empleados ni el tráfico real entre dos ordenadores. Tampoco ejecutan el ciclo
+nativo completo de guardado cifrado y carga. La lectura de historial real y la
+serialización JSON del bloque propio del mod son comprobaciones distintas.
