@@ -1,6 +1,11 @@
-﻿PRUEBA RAPIDA DE LA 0.6.0
+﻿PRUEBA RAPIDA DE LA 0.7.0
 
 La instalacion ya crea una copia de las partidas y el mod anterior en Backups.
+
+NUEVO: deja un estante parcialmente vacio con producto en almacen. En la pizarra,
+abre Que hago ahora: debe indicar sacar hasta las unidades que caben y hay disponibles.
+Usa Ver todos por reponer, busca el producto y reponlo manualmente. La tarea debe
+desaparecer al actualizar. Consultar esta lista no cambia el stock ni compra.
 
 1. Entra y comprueba los seis huecos abajo a la derecha, incluso con manos vacias.
    Recoge seis cajas de productos distintos: deben mostrar producto y unidades.
@@ -15,7 +20,7 @@ La instalacion ya crea una copia de las partidas y el mod anterior en Backups.
 5. Guarda con empleados cargados y vuelve a cargar. Comprueba cantidades de almacen
    y carga de empleados, sin cajas extra ni fantasmas. Las cajas de jugadores se
    recuperan como cajas normales cerca de la posicion guardada: ese comportamiento es previsto.
-6. Para probar en dos PCs: instala 0.6.0 en ambos. El invitado debe ver el inventario,
+6. Para probar en dos PCs: instala 0.7.0 en ambos. El invitado debe ver el inventario,
    la pestana Inventario y compras y la misma lista. Compra una sola vez en Productos.
 
 Si aparece Guardado aplazado, espera al reintento y revisa la conexion/version del invitado.

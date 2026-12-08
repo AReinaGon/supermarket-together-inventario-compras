@@ -31,16 +31,16 @@ namespace InventarioCompras
         private GameObject tabButton;
         private GameObject modal;
         private Transform previousTab;
-        private TMP_Text summary, note, pageLabel, sortLabel, filterLabel, actionExplanation, modeLabel, buySummary, targetSummary, budgetSummary, emptyState;
+        private TMP_Text summary, note, pageLabel, sortLabel, filterLabel, actionExplanation, modeLabel, buySummary, targetSummary, budgetSummary, emptyState, tasksLabel, actionColumn;
         private TMP_InputField search;
         private RectTransform content;
         private ScrollRect scroll;
         private Button addButton;
-        private bool buyingOnly = true;
+        private InventoryView viewMode = InventoryView.ToBuy;
         private bool showLocked;
         private int sort;
         private int page;
-        private string message = "Prepara la lista aquí; revisa y confirma la compra en Productos.";
+        private string message = "Abre Qué hago ahora para reponer con mercancía que ya tienes. Las compras se confirman en Productos.";
         private const int PageSize = 25;
         private readonly Color white = new Color(.93f, .96f, .91f);
         private readonly Color muted = new Color(.66f, .76f, .68f);
@@ -74,6 +74,8 @@ namespace InventarioCompras
             root.GetComponent<Image>().color = panelColor;
             root.SetActive(false);
             Text(root.transform, "Title", "Inventario y compras", 16, 5, 420, 32, 25, accent);
+            tasksLabel = Button(root.transform, "Qué hago ahora", 440, 8, 192, 30, ShowRestockTasks).GetComponentInChildren<TMP_Text>();
+            tasksLabel.fontSize = 14;
             modeLabel = Button(root.transform, "Comprar por consumo", 646, 8, 278, 30, () => {
                 try
                 {
@@ -92,7 +94,7 @@ namespace InventarioCompras
             budgetSummary = SummaryCard("Disponible para comprar", 772, 68, 356);
             search = Input(root.transform, "Buscar un producto o una marca…", "", 16, 134, 310, 32, false);
             search.onValueChanged.AddListener(_ => { page = 0; Render(); });
-            filterLabel = Button(root.transform, "Por comprar", 338, 134, 160, 32, () => { buyingOnly = !buyingOnly; page = 0; Render(); }).GetComponentInChildren<TMP_Text>();
+            filterLabel = Button(root.transform, "Por comprar", 338, 134, 160, 32, () => { viewMode = (InventoryView)(((int)viewMode + 1) % 3); page = 0; scroll.verticalNormalizedPosition = 1; Render(); }).GetComponentInChildren<TMP_Text>();
             sortLabel = Button(root.transform, "Menos días primero", 510, 134, 226, 32, () => { sort = (sort + 1) % 4; page = 0; Render(); }).GetComponentInChildren<TMP_Text>();
             Button(root.transform, "Ajustar compra", 748, 134, 210, 32, ShowGlobalSettings);
             Button(root.transform, "Actualizar", 970, 134, 158, 32, () => { bridge.Refresh(true); message = "Existencias y pedido actualizados."; Refresh(); });
@@ -101,7 +103,8 @@ namespace InventarioCompras
             float x = 16;
             for (int i = 0; i < headers.Length; i++)
             {
-                Text(root.transform, "Column" + i, headers[i], x, 178, widths[i], 24, 14, muted);
+                var heading = Text(root.transform, "Column" + i, headers[i], x, 178, widths[i], 24, 14, muted);
+                if (i == 6) actionColumn = heading;
                 x += widths[i];
             }
             var scrollGo = Rect(root.transform, "ProductScroll", 10, 206, 1124, 192);
@@ -196,9 +199,14 @@ namespace InventarioCompras
         {
             if (!root || !root.activeInHierarchy) return;
             string query = search.text.Trim();
-            IEnumerable<PlanRow> filtered = bridge.Rows.Where(r => (showLocked || r.Product.Unlocked) && (!buyingOnly || r.Triggered));
+            var tasks = StoreTasks.Replenishment(bridge.Rows, bridge.Day);
+            var tasksById = tasks.ToDictionary(task => task.Product.Id);
+            var taskOrder = tasks.Select((task, index) => new { task.Product.Id, Index = index }).ToDictionary(item => item.Id, item => item.Index);
+            IEnumerable<PlanRow> filtered = bridge.Rows.Where(r => (showLocked || r.Product.Unlocked) &&
+                (viewMode == InventoryView.All || (viewMode == InventoryView.ToBuy ? r.Triggered : tasksById.ContainsKey(r.Product.Id))));
             if (query.Length > 0) filtered = filtered.Where(r => (r.Product.Name + " " + r.Product.Brand).IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0);
-            switch (sort)
+            if (viewMode == InventoryView.Restock) filtered = filtered.OrderBy(r => taskOrder[r.Product.Id]);
+            else switch (sort)
             {
                 case 0: filtered = filtered.OrderBy(r => r.CommittedCoverage ?? double.MaxValue).ThenBy(r => r.Product.Name); break;
                 case 1: filtered = filtered.OrderByDescending(r => r.Product.AverageSold).ThenBy(r => r.Product.Name); break;
@@ -222,32 +230,70 @@ namespace InventarioCompras
                 view.Cells[3].text = p.HistoryDays > 0 ? N(p.AverageSold) + " u." : "Sin historial";
                 view.Cells[4].text = InventoryPresentation.Coverage(p);
                 view.Cells[5].text = InventoryPresentation.Arrival(p);
-                view.Cells[6].text = r.Boxes > 0 ? InventoryPresentation.Purchase(r) + " · " + Money(r.Cost) : InventoryPresentation.Purchase(r);
+                view.Cells[6].text = viewMode == InventoryView.Restock ? "Sacar " + tasksById[p.Id].Units + " u." :
+                    r.Boxes > 0 ? InventoryPresentation.Purchase(r) + " · " + Money(r.Cost) : InventoryPresentation.Purchase(r);
                 view.RuleLabel.text = "Ver";
-                Color color = !p.Unlocked || !r.Tracked ? muted : r.Triggered ? accent : white;
+                Color color = viewMode == InventoryView.Restock ? tasksById[p.Id].Priority == RestockPriority.Empty ? new Color(1, .77f, .4f) : white :
+                    !p.Unlocked || !r.Tracked ? muted : r.Triggered ? accent : white;
                 foreach (var label in view.Cells) label.color = color;
             }
             content.sizeDelta = new Vector2(1104, visible.Count * 34);
             int need = bridge.Rows.Count(r => r.Triggered);
             int boxes = bridge.Rows.Sum(r => r.Boxes);
             double cost = bridge.Rows.Sum(r => r.Cost);
-            summary.text = Escape(bridge.StoreName) + " · Día " + bridge.Day + " · " + (bridge.IsGuest ? "Lista compartida con el anfitrión" : "Lista compartida") + " · Jugadores: 6 cajas / Empleados: 3";
-            buySummary.text = boxes > 0 ? boxes + " cajas · " + Money(cost) : "No hace falta comprar ahora";
+            summary.text = Escape(bridge.StoreName) + " · Día " + bridge.Day + " · Lista compartida · Jugadores: 6 / Almacén: 3 / Otros: 1";
+            buySummary.text = boxes > 0 ? boxes + " cajas · " + Money(cost) : "No hay compra propuesta";
             targetSummary.text = InventoryPresentation.Rule(bridge.Settings);
             budgetSummary.text = Money(InventoryPresentation.Available(bridge.Settings, bridge.Funds, bridge.CartCost)) + " · lista actual: " + Money(bridge.CartCost);
-            filterLabel.text = buyingOnly ? "Vista: por comprar" : "Vista: todos";
-            sortLabel.text = new[] { "Menos días primero", "Más vendidos primero", "Por nombre", "Mayor coste primero" }[sort];
+            filterLabel.text = viewMode == InventoryView.ToBuy ? "Vista: por comprar" : viewMode == InventoryView.Restock ? "Vista: reponer" : "Vista: todos";
+            tasksLabel.text = "Qué hago ahora · " + tasks.Count;
+            actionColumn.text = viewMode == InventoryView.Restock ? "Reponer" : "Comprar";
+            sortLabel.text = viewMode == InventoryView.Restock ? "Estantes vacíos primero" : new[] { "Menos días primero", "Más vendidos primero", "Por nombre", "Mayor coste primero" }[sort];
+            sortLabel.GetComponentInParent<Button>().interactable = viewMode != InventoryView.Restock;
             pageLabel.text = (page + 1) + " / " + pages;
             var status = ProposalStatus.From(bridge.Rows, bridge.Busy, bridge.Settings.OrderMode);
-            addButton.interactable = status.CanAdd && bridge.CanManage;
-            addButton.GetComponentInChildren<TMP_Text>().text = status.CanAdd ? "Preparar " + boxes + " cajas · " + Money(cost) : status.Button;
-            actionExplanation.text = bridge.CanManage ? (status.CanAdd ? "Se añadirán a la lista compartida. La compra se confirma después en Productos." : status.Explanation) : "Esperando conexión o permiso de compras del anfitrión.";
+            addButton.interactable = viewMode != InventoryView.Restock && status.CanAdd && bridge.CanManage;
+            addButton.GetComponentInChildren<TMP_Text>().text = viewMode == InventoryView.Restock ? "Reposición: mercancía que ya tienes" : status.CanAdd ? "Preparar " + boxes + " cajas · " + Money(cost) : status.Button;
+            actionExplanation.text = viewMode == InventoryView.Restock ? "Saca las unidades indicadas del almacén y llévalas al estante. La lista se actualiza al reponer." :
+                bridge.CanManage ? (status.CanAdd ? "Se añadirán a la lista compartida. La compra se confirma después en Productos." : status.Explanation) : "Esperando conexión o permiso de compras del anfitrión.";
             modeLabel.text = bridge.Settings.OrderMode == OrderMode.FillShelves ? "Modo: llenar estantes" : "Modo: consumo de los últimos días";
             emptyState.gameObject.SetActive(visible.Count == 0);
-            emptyState.text = query.Length > 0 ? "No hay productos con ese nombre.\nPrueba otra palabra o cambia a Vista: todos." : buyingOnly ?
+            emptyState.text = query.Length > 0 ? "No hay productos con ese nombre.\nPrueba otra palabra o cambia a Vista: todos." : viewMode == InventoryView.Restock ?
+                "No queda reposición disponible en el almacén.\nPuede que los estantes estén llenos o que falte mercancía.\nLas cajas en manos, vehículos o por llegar se consultan en Detalle." : viewMode == InventoryView.ToBuy ?
                 "No hay productos pendientes en esta vista.\n" + status.Explanation + "\nUsa Vista: todos para revisar las existencias." : "Todavía no hay productos para mostrar.";
             string context = !string.IsNullOrEmpty(bridge.RemoteStatus) ? bridge.RemoteStatus : !string.IsNullOrEmpty(EmployeeCargoPersistence.Status) ? EmployeeCargoPersistence.Status : message;
             note.text = context + "\n" + (string.IsNullOrEmpty(bridge.HistoryWarning) ? "En tienda: unidades / capacidad. Pendiente: mercancía pagada. Lista: cajas aún sin comprar." : bridge.HistoryWarning);
+        }
+
+        private void ShowRestockTasks()
+        {
+            bool fresh = bridge.Refresh(true);
+            var body = Modal("Qué hago ahora · reposición");
+            if (!fresh)
+            {
+                Text(body, "Waiting", "Esperando datos actuales de la tienda. Cierra y vuelve a abrir esta lista en un momento.", 24, 75, 970, 80, 18, white).textWrappingMode = TextWrappingModes.Normal;
+                Button(body, "Volver", 724, 382, 268, 38, CloseModal);
+                return;
+            }
+            var tasks = StoreTasks.Replenishment(bridge.Rows, bridge.Day);
+            Text(body, "Hint", "Mercancía que ya tienes: prioriza estantes vacíos. Las cantidades cambian mientras reponéis.", 24, 53, 970, 26, 15, muted);
+            if (tasks.Count == 0)
+            {
+                Text(body, "Nothing", "No hay productos que puedas reponer desde el almacén ahora.\nPuede que estén llenos o que la mercancía esté en manos, vehículos o por llegar.\nConsulta Detalle o la vista Por comprar si faltan existencias.", 24, 120, 970, 120, 19, white).textWrappingMode = TextWrappingModes.Normal;
+            }
+            for (int i = 0; i < Math.Min(6, tasks.Count); i++)
+            {
+                var task = tasks[i]; int id = task.Product.Id;
+                float y = 88 + i * 46;
+                Text(body, "Task" + i, (i + 1) + ". " + Escape(task.Product.Name) + " · sacar hasta " + task.Units + " u.", 24, y, 805, 23, 17, task.Priority == RestockPriority.Empty ? new Color(1, .77f, .4f) : white);
+                Text(body, "Reason" + i, task.Reason + " · almacén: " + task.Product.Storage + " u. · en manos: " + task.Product.Carried + " u.", 44, y + 22, 785, 20, 13, muted);
+                Button(body, "Detalle", 850, y + 3, 142, 32, () => ShowProduct(id));
+            }
+            Text(body, "Manual", "Elige las cajas y repón con los controles habituales. Esta lista no compra ni mueve productos.", 24, 365, 970, 22, 14, muted);
+            Button(body, "Ver todos por reponer (" + tasks.Count + ")", 24, 397, 456, 30, () => {
+                viewMode = InventoryView.Restock; page = 0; search.text = ""; scroll.verticalNormalizedPosition = 1; CloseModal(); Refresh();
+            });
+            Button(body, "Volver", 724, 397, 268, 30, CloseModal);
         }
 
         private TMP_Text SummaryCard(string label, float x, float y, float width)
@@ -261,7 +307,7 @@ namespace InventarioCompras
         private void ShowHelp()
         {
             var body = Modal("Comprar con menos pasos");
-            var help = Text(body, "Help", "1. Elige el modo de compra y ajusta cuándo avisar y hasta dónde reponer.\n2. Revisa Por comprar: ya se descuenta todo lo que hay en la tienda, almacén, cajas y manos.\n3. Prepara la lista. Revisa y confirma la compra en Productos. No se gasta dinero automáticamente.\n\nEn tienda: unidades colocadas / capacidad de los estantes etiquetados.\nAlcanza para: días estimados con las existencias totales y las ventas de días completos.\nPendiente: unidades ya pagadas que están de camino. Lista: cajas que aún no habéis comprado.\nSin historial: usa unidades o cajas, o el modo Llenar estantes.\n\nLa lista y los ajustes se comparten entre los dos. Si cambian mientras editas, vuelve a abrirlos.\nEn Detalle puedes ver todas las ubicaciones, el tamaño de cada caja y la regla del producto.", 24, 56, 970, 310, 17, white);
+            var help = Text(body, "Help", "1. Qué hago ahora propone reponer estantes usando el almacén: vosotros elegís y lleváis las cajas.\n2. El botón Vista alterna Por comprar, Reponer y Todos. Reponer prioriza estantes vacíos.\n3. Ajusta la compra por consumo o capacidad. Prepara la lista y confirma en Productos.\n\nEn tienda: unidades colocadas / capacidad de los estantes etiquetados.\nAlcanza para: días con las existencias totales y las ventas de días completos.\nLas tareas estiman días solo con al menos 3 días de historial y ventas recientes.\nPendiente: unidades pagadas de camino. Lista: cajas que aún no habéis comprado.\nSin historial: usa unidades o cajas, o el modo Llenar estantes.\n\nLa lista y los ajustes se comparten. Si cambian mientras editas, vuelve a abrirlos.\nDetalle muestra las ubicaciones, tamaño de caja y regla del producto.", 24, 56, 970, 310, 17, white);
             help.textWrappingMode = TextWrappingModes.Normal;
             Button(body, showLocked ? "Ocultar productos bloqueados" : "Mostrar productos bloqueados", 24, 382, 420, 38, () => { showLocked = !showLocked; CloseModal(); Refresh(); });
             Button(body, "Entendido", 724, 382, 268, 38, CloseModal);
@@ -323,7 +369,9 @@ namespace InventarioCompras
                 if (rule.UseGlobal) { min.text = N(copy.Minimum); target.text = N(copy.Target); unitLabel.text = "Medir en: " + UnitName(copy.Unit); }
             };
             syncRule();
-            Text(body, "Explanation", "Días usa la media de ventas; unidades y cajas permiten fijar reservas sin historial.\nLas cajas se compran completas y se descuentan todas las existencias, llegadas pendientes y lista actual.", 24, 312, 970, 48, 15, muted);
+            var restock = StoreTasks.For(p, bridge.Day);
+            Text(body, "Explanation", (restock == null ? "" : "Reposición: puedes sacar hasta " + restock.Units + " u. del almacén sin comprar esas unidades.\n") +
+                "Días usa la media de ventas; unidades y cajas fijan reservas sin historial.\nLas compras descuentan todas las existencias, llegadas pendientes y lista actual.", 24, 312, 970, 48, 14, muted);
             var error = Text(body, "Error", "", 24, 363, 680, 47, 14, accent);
             Button(body, "Guardar", 724, 382, 268, 38, () => {
                 try { rule.Minimum = Parse(min.text); rule.Target = Parse(target.text); bridge.SaveSettings(copy); message = "Regla guardada para " + p.Name; CloseModal(); Refresh(); }
@@ -376,7 +424,7 @@ namespace InventarioCompras
             Button(body, "×", 946, 10, 50, 34, CloseModal);
             return body;
         }
-        private void CloseModal() { if (modal) UnityEngine.Object.Destroy(modal); modal = null; }
+        private void CloseModal() { if (modal) { modal.SetActive(false); UnityEngine.Object.Destroy(modal); } modal = null; }
 
         private RectTransform Rect(Transform parent, string name, float x, float y, float width, float height)
         {

@@ -1,11 +1,34 @@
-# Inventario y compras 0.6.0 · Supermarket Together
+# Inventario y compras 0.7.0 · Supermarket Together
 
-**[Descargar 0.6.0 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.6.0/InventarioCompras-0.6.0-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.6.0)
+**[Descargar 0.7.0 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.7.0/InventarioCompras-0.7.0-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.7.0)
 
 Extrae el ZIP, guarda y cierra el juego y ejecuta **Instalar.cmd**. El anfitrión y
-los invitados deben instalar **0.6.0** y reiniciar. Windows x64, BepInEx 5.4.23.6,
+los invitados deben instalar **0.7.0** y reiniciar. Windows x64, BepInEx 5.4.23.6,
 build del juego 26817640. Esta entrega es para probar los cambios dentro del juego;
 se ha preparado sin arrancarlo.
+
+## Nuevo: Qué hago ahora
+
+Abre **Qué hago ahora** en Inventario y compras para ver los seis primeros productos
+que puedes reponer con mercancía del almacén. Prioriza estantes vacíos, después los
+que tienen poco producto y finalmente las reposiciones menos urgentes. Indica
+cuántas unidades puedes sacar y permite abrir el detalle de cada producto.
+
+**Ver todos por reponer** abre la lista completa con búsqueda y paginación. El botón
+**Vista** alterna Por comprar, Reponer y Todos. La columna Reponer dice **Sacar N u.**;
+en esa vista la preparación de pedidos se pausa para que puedas organizar tu trabajo.
+Los pedidos siguen disponibles en Por comprar y se confirman desde Productos.
+
+La duración del estante se estima solo con al menos tres días válidos y un último
+día de ventas de ayer o anteayer. Con datos antiguos o escasos se usa el porcentaje
+de llenado del estante. El cálculo usa lo colocado en estantes, no el stock total.
+Pedidos, cajas en manos y vehículos se consultan aparte: no cuentan como almacén.
+
+La lista es orientación para jugar: vosotros elegís las cajas, las lleváis y reponéis.
+Se actualiza al consultar y desaparece la tarea al llenar el estante o agotar el
+almacén. No añade reservas ni acciones automáticas, y conserva las compras y el
+comportamiento de cajas de la versión anterior. Los empleados pueden seguir
+trabajando mientras consultáis, por lo que las cantidades pueden cambiar.
 
 ## Jugadores: inventario de seis cajas
 
@@ -105,7 +128,7 @@ pruebas propias, sin código ni DLL del juego. BepInEx se descarga desde su repo
 
 ## Validación
 
-Compilación con **0 errores y 0 advertencias**. **163.884 comprobaciones automáticas**
+Compilación con **0 errores y 0 advertencias**. **168.630 comprobaciones automáticas**
 de lógica y mensajes superadas, con secuencias reproducibles: propiedad de cajas,
 cantidades, cajas vacías, fallos de recogida, cargas antiguas, almacén lleno,
 recuperación parcial, guardados aplazados y concurrentes, mensajes antiguos,

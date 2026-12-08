@@ -19,6 +19,8 @@
     <Compile Include="..\src\CargoOperations.cs" Link="CargoOperations.cs" />
     <Compile Include="..\src\CargoStorage.cs" Link="CargoStorage.cs" />
     <Compile Include="..\src\InventoryPresentation.cs" Link="InventoryPresentation.cs" />
+    <Compile Include="..\src\StoreTasks.cs" Link="StoreTasks.cs" />
+    <Compile Include="StoreTasksTests.cs" />
     <Compile Include="OfflineRegression.cs" />
     <Compile Include="Program.cs" />
     <Reference Include="Newtonsoft.Json"><HintPath>$(GameDir)\Supermarket Together_Data\Managed\Newtonsoft.Json.dll</HintPath></Reference>

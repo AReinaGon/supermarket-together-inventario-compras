@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace InventarioCompras
 {
-    [BepInPlugin("antonio.supermarkettogether.inventariocompras", "Inventario y compras", "0.6.0")]
+    [BepInPlugin("antonio.supermarkettogether.inventariocompras", "Inventario y compras", "0.7.0")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -36,7 +36,7 @@ namespace InventarioCompras
             gameObject.AddComponent<SharedBoard>().Initialize(this, bridge);
             patches = new Harmony("antonio.supermarkettogether.inventariocompras");
             patches.PatchAll(typeof(Plugin).Assembly);
-            Logger.LogInfo("Inventario y compras 0.6.0: inventario visible de seis cajas, almacenamiento tres, otros empleados una y devolucion al almacen al cambiar de tarea.");
+            Logger.LogInfo("Inventario y compras 0.7.0: Qué hago ahora y lista de reposicion manual, conservando inventario, compras y limites de cajas.");
         }
 
         private void Update()

@@ -18,7 +18,15 @@ sobrescriben; debe quedar dentro de una carpeta de pruebas.
 ruta. Se usan las bibliotecas locales de Mirror y Newtonsoft del juego para probar
 la codificación real de los mensajes; no se redistribuyen esas bibliotecas.
 
-## Cobertura añadida en 0.6.0
+## Cobertura añadida en 0.7.0
+
+- Tareas de reposición que usan solo stock del almacén y capacidad etiquetada.
+- Estantes vacíos primero, demanda reciente o nivel de llenado como orientación.
+- Historial escaso, antiguo o incompleto no produce pronósticos de agotamiento.
+- Consultar tareas conserva existencias, dinero, lista y propuestas de compra.
+- Al completar la reposición desaparece la tarea sin registros adicionales.
+
+## Cobertura de cajas y compras desde 0.6.0
 
 - Interrupción de la recuperación antes y después de cada caja, con guardado JSON,
   carga y reintentos; conservación de unidades y cajas vacías.

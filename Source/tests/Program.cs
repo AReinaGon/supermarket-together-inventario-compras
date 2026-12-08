@@ -18,6 +18,7 @@ static class Tests
     static void Main(string[] args)
     {
         OfflineRegression.Run(Check);
+        StoreTasksTests.Run(Check);
         var p = P(stock: 20); p.IncomingUnits = 10;
         var row = One(p);
         Check(row.Coverage.HasValue && Math.Abs(row.Coverage.Value - 20.0 / 30) < 1e-9, "coverage excludes incoming");

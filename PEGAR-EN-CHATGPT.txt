@@ -1,8 +1,9 @@
-﻿Quiero instalar Inventario y compras 0.6.0 para Supermarket Together en este PC.
+﻿Quiero instalar Inventario y compras 0.7.0 para Supermarket Together en este PC.
 Repositorio: https://github.com/AReinaGon/supermarket-together-inventario-compras
-Descarga: https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.6.0/InventarioCompras-0.6.0-Windows.zip
+Descarga: https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.7.0/InventarioCompras-0.7.0-Windows.zip
 El anfitrion y los invitados necesitan esta misma version y reiniciar el juego.
 Jugadores: seis cajas e inventario siempre visible abajo a la derecha.
+Incluye Que hago ahora y una lista de reposicion manual que prioriza estantes vacios.
 Solo empleados de Almacenamiento: tres; los demas: una. Devuelven toda la carga al
 almacen al salir de almacenamiento. Incluye pizarra y pedidos compartidos.
 
@@ -12,8 +13,8 @@ la fuerza. Si esta abierto, espera a que yo guarde y lo cierre. El instalador re
 las partidas y mods de este PC. No copies partidas del anfitrion.
 Si no tienes herramientas locales, guiame para ejecutar Instalar.cmd.
 
-Verifica DLL 0.6.0 en BepInEx/plugins/InventarioCompras/InventarioCompras.dll.
-SHA256: 291920591EBE5025C4357BC16B0472CCB5DE4C7FDA108EA8E979EBD09BF800AC
-Al abrir yo el juego, el registro debe indicar Loading [Inventario y compras 0.6.0].
+Verifica DLL 0.7.0 en BepInEx/plugins/InventarioCompras/InventarioCompras.dll.
+SHA256: 0EBB369DCD4183EDBDF8FDC766396122A9425613262E15007C4D28D6D9EE8595
+Al abrir yo el juego, el registro debe indicar Loading [Inventario y compras 0.7.0].
 Lee README.md y PRUEBA-RAPIDA.txt. La entrega pasa pruebas sin ejecutar el juego;
 no des por comprobados el guardado nativo o el multijugador solo por instalarla.
