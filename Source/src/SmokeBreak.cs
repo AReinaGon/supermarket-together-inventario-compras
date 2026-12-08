@@ -77,14 +77,16 @@ namespace InventarioCompras
             if (pending.HasValue && Time.unscaledTime >= nextRetry && Supported)
             { nextRetry = Time.unscaledTime + 2; NetworkClient.Send(pending.Value); }
             bool active = visuals.ContainsKey(identity);
-            bool canStay = Plugin.SmokeEnabled.Value && WorldReady && !FirstPersonController.Instance.isIndoors && !FirstPersonController.Instance.inVehicle &&
+            bool canStay = Plugin.SmokeEnabled.Value && WorldReady && !FirstPersonController.Instance.inVehicle &&
                 player.equippedItem == 0 && !PlayerCargo.BlockLocalInput && !PlayerCargo.SelectorOpen && !EmployeeCargo.Saving && NearDoor(player.transform.position);
             if (active && !canStay) { Request(2); return; }
             if (!WorldReady || key == KeyCode.None || !Input.GetKeyDown(key)) return;
             if (active) { Request(2); return; }
-            if (!Plugin.SmokeEnabled.Value || !NearDoor(player.transform.position) || FirstPersonController.Instance.isIndoors) return;
+            if (!Plugin.SmokeEnabled.Value) return;
+            bool nearDoor = NearDoor(player.transform.position);
+            Plugin.Log.LogInfo("Pausa solicitada: cerca de entrada=" + nearDoor + ", mano=" + player.equippedItem + ", conexion lista=" + ready);
             var reason = SmokeBreakRules.Check(Plugin.SmokeEnabled.Value, !ready || pending.HasValue || PlayerCargo.BlockLocalInput || PlayerCargo.SelectorOpen || EmployeeCargo.Saving,
-                player.equippedItem == 0, true, FirstPersonController.Instance.inVehicle, NetworkTime.time, localNextAllowed);
+                player.equippedItem == 0, nearDoor, FirstPersonController.Instance.inVehicle, NetworkTime.time, localNextAllowed);
             if (reason != SmokeBreakReason.Ready) { Notice(SmokeBreakRules.Explain(reason)); return; }
             Request(1);
         }
@@ -94,8 +96,8 @@ namespace InventarioCompras
             if (!doors && Time.unscaledTime >= nextDoorSearch) { nextDoorSearch = Time.unscaledTime + 2; doors = GameObject.Find("EntryDoors"); }
             if (doors)
                 foreach (Transform door in doors.transform)
-                    if (door.gameObject.activeInHierarchy && SmokeBreakRules.NearDoor(position.x, position.y, position.z, door.position.x, door.position.y, door.position.z)) return true;
-            if (!doors && NPC_Manager.Instance && NPC_Manager.Instance.exitPoints)
+                    if (SmokeBreakRules.NearDoor(position.x, position.y, position.z, door.position.x, door.position.y, door.position.z)) return true;
+            if (NPC_Manager.Instance && NPC_Manager.Instance.exitPoints)
                 foreach (Transform door in NPC_Manager.Instance.exitPoints)
                     if (SmokeBreakRules.NearDoor(position.x, position.y, position.z, door.position.x, door.position.y, door.position.z)) return true;
             return false;
@@ -141,7 +143,8 @@ namespace InventarioCompras
             var reason = SmokeBreakRules.Check(Plugin.SmokeEnabled.Value, EmployeeCargo.Saving || peer.Active.HasValue, player.equippedItem == 0,
                 NearDoor(player.transform.position), sync && sync.inVehicle, NetworkTime.time, peer.NextAllowed);
             peer.LastReply = new SmokeBreakReply { Kind = 3, Sequence = request.Sequence, Player = client.identity.netId, Session = serverSession, Reason = reason };
-            if (reason != SmokeBreakReason.Ready) { client.Send(peer.LastReply); return; }
+            if (reason != SmokeBreakReason.Ready) { Plugin.Log.LogInfo("Pausa rechazada: " + reason); client.Send(peer.LastReply); return; }
+            Plugin.Log.LogInfo("Pausa iniciada junto a la entrada.");
             peer.NextAllowed = NetworkTime.time + SmokeBreakRules.Cooldown;
             peer.LastReply.Kind = 1; peer.LastReply.StartedAt = NetworkTime.time; peer.Active = peer.LastReply;
             Broadcast(peer.LastReply);
@@ -194,7 +197,8 @@ namespace InventarioCompras
         private void OnGUI()
         {
             var player = LocalPlayer;
-            if (!Plugin.SmokeEnabled.Value || !player || !GameData.Instance || !WorldReady || FirstPersonController.Instance.isIndoors || !NearDoor(player.transform.position)) return;
+            if (!Plugin.SmokeEnabled.Value || !player || !GameData.Instance || !WorldReady ||
+                !SmokeBreakRules.HintVisible(NearDoor(player.transform.position),Time.unscaledTime,noticeUntil)) return;
             string text = Time.unscaledTime < noticeUntil ? notice : !ready ? "Pausa en la puerta: conectando…" :
                 key == KeyCode.None ? "Pausa: no hay tecla libre; revisa los controles." : visuals.ContainsKey(identity) ? key + ": terminar la pausa" :
                 key + ": fumarse un porro · manos libres";

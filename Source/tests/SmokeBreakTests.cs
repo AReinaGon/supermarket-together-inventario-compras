@@ -18,6 +18,9 @@ static class SmokeBreakTests
         check(SmokeBreakRules.NearDoor(3,0,4,0,0,0) && !SmokeBreakRules.NearDoor(3.01,0,4,0,0,0),"entrance range uses horizontal distance with a five metre boundary");
         check(!SmokeBreakRules.NearDoor(0,3,0,0,0,0),"another floor cannot masquerade as an entrance");
         check(!SmokeBreakRules.NearDoor(double.NaN,0,0,0,0,0) && !SmokeBreakRules.NearDoor(0,0,0,double.PositiveInfinity,0,0),"invalid coordinates never enable an entrance action");
+        check(SmokeBreakRules.HintVisible(true,10,0),"entrance hint is visible without relying on the game's roof-based indoor classification");
+        check(SmokeBreakRules.HintVisible(false,10,14),"a denied key press explains itself even away from the door");
+        check(!SmokeBreakRules.HintVisible(false,14,14),"temporary denial hint expires at its exact boundary");
         int inhales=0,exhales=0; bool wasInhale=false,wasExhale=false;
         for(int frame=0;frame<=1400;frame++)
         {

@@ -1,10 +1,10 @@
-﻿Quiero instalar Inventario y compras 0.8.0 para Supermarket Together en este PC.
+﻿Quiero instalar Inventario y compras 0.8.1 para Supermarket Together en este PC.
 Repositorio: https://github.com/AReinaGon/supermarket-together-inventario-compras
-Descarga: https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.8.0/InventarioCompras-0.8.0-Windows.zip
+Descarga: https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.8.1/InventarioCompras-0.8.1-Windows.zip
 El anfitrion y los invitados necesitan esta misma version y reiniciar el juego.
 Jugadores: seis cajas e inventario siempre visible abajo a la derecha.
 Incluye pausa visual en la puerta: mano libre y la tecla indicada (H si esta libre).
-Se ve porro, mechero y humo; los dos PCs necesitan 0.8.0 para compartir el efecto.
+Se ve porro, mechero y humo; los dos PCs necesitan 0.8.1 para compartir el efecto.
 Incluye tambien Que hago ahora y la lista de reposicion manual.
 Solo empleados de Almacenamiento: tres; los demas: una. Devuelven toda la carga al
 almacen al salir de almacenamiento. Incluye pizarra y pedidos compartidos.
@@ -15,8 +15,8 @@ la fuerza. Si esta abierto, espera a que yo guarde y lo cierre. El instalador re
 las partidas y mods de este PC. No copies partidas del anfitrion.
 Si no tienes herramientas locales, guiame para ejecutar Instalar.cmd.
 
-Verifica DLL 0.8.0 en BepInEx/plugins/InventarioCompras/InventarioCompras.dll.
-SHA256: D0D1D7CCABC12758DD057B0BC823466B73C44730014008A81B4D625512A1955C
-Al abrir yo el juego, el registro debe indicar Loading [Inventario y compras 0.8.0].
+Verifica DLL 0.8.1 en BepInEx/plugins/InventarioCompras/InventarioCompras.dll.
+SHA256: D3AFD6AB8E2DA038EA818CD1AE908A95B782E15B2834F2D9A395E9307A652327
+Al abrir yo el juego, el registro debe indicar Loading [Inventario y compras 0.8.1].
 Lee README.md y PRUEBA-RAPIDA.txt. La entrega pasa pruebas sin ejecutar el juego;
 no des por comprobados el guardado nativo o el multijugador solo por instalarla.

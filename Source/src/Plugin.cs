@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace InventarioCompras
 {
-    [BepInPlugin("antonio.supermarkettogether.inventariocompras", "Inventario y compras", "0.8.0")]
+    [BepInPlugin("antonio.supermarkettogether.inventariocompras", "Inventario y compras", "0.8.1")]
     public sealed class Plugin : BaseUnityPlugin
     {
         internal static ManualLogSource Log;
@@ -41,7 +41,7 @@ namespace InventarioCompras
             gameObject.AddComponent<SharedBoard>().Initialize(this, bridge);
             patches = new Harmony("antonio.supermarkettogether.inventariocompras");
             patches.PatchAll(typeof(Plugin).Assembly);
-            Logger.LogInfo("Inventario y compras 0.8.0: pausa opcional en la puerta con porro, mechero y humo compartido.");
+            Logger.LogInfo("Inventario y compras 0.8.1: aviso de pausa junto a la puerta incluso bajo el tejadillo y mensajes al pulsar la tecla.");
         }
 
         private void Update()

@@ -1,13 +1,25 @@
-# Inventario y compras 0.8.0 · Supermarket Together
+# Inventario y compras 0.8.1 · Supermarket Together
 
-**[Descargar 0.8.0 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.8.0/InventarioCompras-0.8.0-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.8.0)
+**[Descargar 0.8.1 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.8.1/InventarioCompras-0.8.1-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.8.1)
 
 Extrae el ZIP, guarda y cierra el juego y ejecuta **Instalar.cmd**. El anfitrión y
-los invitados deben instalar **0.8.0** y reiniciar. Windows x64, BepInEx 5.4.23.6,
+los invitados deben instalar **0.8.1** y reiniciar. Windows x64, BepInEx 5.4.23.6,
 build del juego 26817640. Esta entrega es para probar los cambios dentro del juego;
 se ha preparado sin arrancarlo.
 
-## Nuevo: pausa en la puerta
+## Corrección 0.8.1: aviso bajo el tejadillo
+
+El aviso de la pausa usa la proximidad a la entrada y ya no se oculta porque haya
+un techo encima. Funciona junto a las puertas también bajo el tejadillo del acceso.
+Se incluyen los puntos de salida de clientes como referencia alternativa de entrada.
+Pulsar la tecla lejos de la puerta muestra durante cuatro segundos qué falta, en
+vez de ignorar la pulsación. Se mantienen los requisitos de manos libres, no estar
+en un vehículo ni un menú, y esperar al final de las operaciones de inventario/guardado.
+
+El registro confirma la tecla elegida y, al pulsarla, si se detecta la entrada,
+qué llevas en la mano y si la conexión está lista. No registra nombres ni posiciones.
+
+## Pausa en la puerta
 
 Sal a la puerta del supermercado y deja libre la mano. Abajo a la izquierda aparece
 la tecla para **fumarse un porro**. El mod busca una letra libre, empezando por **H**,
@@ -20,7 +32,7 @@ herramienta, entrar en un vehículo, abrir un menú o comenzar un guardado. Pued
 seguir mirando y caminando. Las cajas guardadas en tu inventario se conservan;
 solo se necesita tener libre la mano activa. Hay una breve espera entre pausas.
 
-Los otros jugadores con 0.8.0 pueden ver el porro, el mechero y el humo. Usa objetos
+Los otros jugadores con 0.8.1 pueden ver el porro, el mechero y el humo. Usa objetos
 visuales propios, sin equipar objetos nativos ni mover huesos del personaje. Es un
 detalle cosmético: no cambia ventas, velocidad, dinero, inventarios ni estadísticas.
 No se guarda en la partida. Al terminar o desconectarte se retiran los objetos y
@@ -156,7 +168,7 @@ pruebas propias, sin código ni DLL del juego. BepInEx se descarga desde su repo
 
 ## Validación
 
-Compilación con **0 errores y 0 advertencias**. **174.266 comprobaciones automáticas**
+Compilación con **0 errores y 0 advertencias**. **174.269 comprobaciones automáticas**
 de lógica y mensajes superadas, con secuencias reproducibles: propiedad de cajas,
 cantidades, cajas vacías, fallos de recogida, cargas antiguas, almacén lleno,
 recuperación parcial, guardados aplazados y concurrentes, mensajes antiguos,

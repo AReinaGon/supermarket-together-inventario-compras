@@ -27,6 +27,7 @@ namespace InventarioCompras
         public const double Duration = 12;
         public const double Cooldown = 16;
         public const float DoorRadius = 5;
+        public static bool HintVisible(bool nearDoor, double now, double noticeUntil) => nearDoor || now < noticeUntil;
         public static int SelectKey(int requested, int[] candidates, ISet<int> reserved)
         {
             if (requested != 0 && Array.IndexOf(candidates,requested) >= 0 && !reserved.Contains(requested)) return requested;

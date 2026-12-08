@@ -1,12 +1,15 @@
-﻿INSTALAR INVENTARIO Y COMPRAS 0.8.0
+﻿INSTALAR INVENTARIO Y COMPRAS 0.8.1
 
 1. Extrae todo el ZIP.
 2. Guarda y cierra Supermarket Together.
 3. Ejecuta Instalar.cmd y espera "Instalacion completada".
-4. Anfitrion e invitados necesitan 0.8.0 y reiniciar el juego.
+4. Anfitrion e invitados necesitan 0.8.1 y reiniciar el juego.
 5. El anfitrion abre su partida y el invitado se une normalmente.
 
-NUEVO: sal a la puerta con la mano libre. Abajo a la izquierda veras una tecla
+CORREGIDO: el aviso se muestra junto a la entrada tambien bajo el tejadillo.
+H lejos de la puerta muestra un mensaje en vez de no hacer nada.
+
+Sal a la puerta con la mano libre. Abajo a la izquierda veras una tecla
 (H si esta libre) para la pausa con porro, mechero y humo. Pulsa otra vez para terminar.
 
 En la pizarra abre Que hago ahora para ver que reponer del almacen.
