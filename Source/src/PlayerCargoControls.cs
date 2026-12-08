@@ -16,13 +16,12 @@ namespace InventarioCompras
         private readonly Queue<uint> pickupQueue = new Queue<uint>();
         private KeyCode selectorKey;
         internal static KeyCode ActiveSelectorKey => Instance ? Instance.selectorKey : KeyCode.None;
-        private float nextKeyAudit, keyPressedAt, nextAutoAdvance, nextPickupAttempt;
-        private bool selectorOpen, keyPressed, readingOwnInput, cycleQueued, cycleBackwards;
-        private int consumedFrame = -1, cancelledFrame = -1, hoveredSlot = -1;
+        private float nextKeyAudit, nextAutoAdvance, nextPickupAttempt;
+        private bool readingOwnInput;
+        private int wheelSteps, fifoSteps;
+        private int consumedFrame = -1;
         private int previousEquipment = -1, previousProduct = -1, previousUnits = -1;
         private bool autoAdvance;
-        private CursorLockMode previousCursor;
-        private bool previousCursorVisible;
         private static readonly KeyCode[] NearbyKeys = { KeyCode.Q, KeyCode.R, KeyCode.Z, KeyCode.X, KeyCode.C, KeyCode.T, KeyCode.V, KeyCode.G, KeyCode.B };
 
         private static bool WorldReady => FirstPersonController.Instance && FirstPersonController.Instance.allowPlayerInput &&
@@ -30,7 +29,7 @@ namespace InventarioCompras
 
         private void ResetControls()
         {
-            CloseSelector(); pickupQueue.Clear(); cycleQueued = autoAdvance = keyPressed = false;
+            pickupQueue.Clear(); autoAdvance = false; wheelSteps = fifoSteps = 0;
             previousEquipment = previousProduct = previousUnits = -1; nextKeyAudit = 0;
         }
 
@@ -47,7 +46,7 @@ namespace InventarioCompras
             var selected = requested != KeyCode.None && !used.Contains(requested) && NearbyKeys.Contains(requested)
                 ? requested : NearbyKeys.FirstOrDefault(k => !used.Contains(k));
             if (selected == selectorKey) return;
-            CloseSelector(); keyPressed = false; selectorKey = selected;
+            selectorKey = selected;
             Plugin.Log.LogInfo("Selector de cajas: " + (selectorKey == KeyCode.None ? "rueda; no hay tecla cercana libre" : selectorKey + " (sin asignacion en los mapas del juego)"));
         }
 
@@ -55,35 +54,17 @@ namespace InventarioCompras
         {
             var player = LocalPlayer;
             if (!Plugin.PlayerCarryEnabled.Value || !player || !GameData.Instance || !ReInput.isReady)
-            { CloseSelector(); return; }
+            { return; }
             AuditKey();
             if (!WorldReady || saveFrozen || !hostSupported || !clientReady || (player.equippedItem != 0 && player.equippedItem != 1))
-            { CloseSelector(); keyPressed = false; pickupQueue.Clear(); RememberHand(player); return; }
+            { pickupQueue.Clear(); wheelSteps = fifoSteps = 0; RememberHand(player); return; }
 
             bool primary;
             readingOwnInput = true;
             try { primary = ReInput.players.GetPlayer(0).GetButtonDown("Main Action"); }
             finally { readingOwnInput = false; }
 
-            if (selectorKey != KeyCode.None && Input.GetKeyDown(selectorKey))
-            { keyPressed = true; keyPressedAt = Time.unscaledTime; }
-            if (keyPressed && Input.GetKey(selectorKey) && !selectorOpen && Time.unscaledTime - keyPressedAt >= .18f)
-                OpenSelector();
-            if (keyPressed && Input.GetKeyUp(selectorKey))
-            {
-                keyPressed = false;
-                if (selectorOpen)
-                {
-                    int slot = hoveredSlot; CloseSelector();
-                    if (slot >= 0 && !BlockLocalInput) RequestAction(2, player, slot);
-                }
-                else { cycleQueued = true; cycleBackwards = false; }
-            }
-            if (selectorOpen)
-            {
-                if (Input.GetKeyDown(KeyCode.Escape)) { CloseSelector(); keyPressed = false; cancelledFrame = consumedFrame = Time.frameCount; }
-                return;
-            }
+            if (selectorKey != KeyCode.None && Input.GetKeyDown(selectorKey)) fifoSteps = Math.Min(6,fifoSteps+1);
 
             if (primary)
             {
@@ -96,21 +77,30 @@ namespace InventarioCompras
                 }
             }
 
-            if (products.Length > 0 && Mathf.Abs(Input.mouseScrollDelta.y) > .01f)
-            { cycleQueued = true; cycleBackwards = Input.mouseScrollDelta.y < 0; consumedFrame = Time.frameCount; }
-
-            if (BlockLocalInput) return; // Only hand actions wait for the host; walking and looking stay available.
+            if ((products.Length > 0 || player.equippedItem == 1) && Mathf.Abs(Input.mouseScrollDelta.y) > .01f)
+            {
+                int steps = Mathf.RoundToInt(Input.mouseScrollDelta.y);
+                if (steps == 0) steps = Input.mouseScrollDelta.y > 0 ? 1 : -1;
+                wheelSteps = Math.Max(-12,Math.Min(12,wheelSteps+steps)); consumedFrame = Time.frameCount;
+            }
+            if (BlockLocalInput) return;
+            if (wheelSteps != 0)
+            {
+                int target = CargoSelection.WheelSlot(activeSlot,wheelSteps); wheelSteps = 0; autoAdvance = false;
+                if (target != activeSlot) RequestAction(6,player,target);
+                return;
+            }
+            if (fifoSteps > 0)
+            {
+                fifoSteps--; autoAdvance = false;
+                if (products.Length > 0) RequestAction(2,player,0);
+                return;
+            }
             if (pickupQueue.Count > 0)
             {
                 if (Time.unscaledTime < nextPickupAttempt) return;
                 uint target = pickupQueue.Dequeue();
-                if (NetworkClient.spawned.ContainsKey(target)) RequestAction(5, player, target: target);
-                return;
-            }
-            if (cycleQueued)
-            {
-                cycleQueued = false; autoAdvance = false;
-                if (products.Length > 0) RequestAction(2, player, cycleBackwards ? products.Length - 1 : 0);
+                if (NetworkClient.spawned.ContainsKey(target)) RequestAction(5,player,target:target);
                 return;
             }
 
@@ -165,37 +155,19 @@ namespace InventarioCompras
             next = incoming; message = "Caja recogida · " + (peer.Inventory.Count + 1) + "/6"; return true;
         }
 
-        private void OpenSelector()
-        {
-            if (products.Length == 0 && LocalPlayer.equippedItem != 1) return;
-            selectorOpen = true; hoveredSlot = -1;
-            previousCursor = Cursor.lockState; previousCursorVisible = Cursor.visible;
-            Cursor.lockState = CursorLockMode.None; Cursor.visible = true;
-        }
-
-        private void CloseSelector()
-        {
-            if (!selectorOpen) return;
-            selectorOpen = false;
-            // Do not steal the cursor back if a native menu opened during selection.
-            if (!FsmVariables.GlobalVariables.GetFsmBool("InOptions").Value && !FsmVariables.GlobalVariables.GetFsmBool("InChat").Value)
-            { Cursor.lockState = previousCursor; Cursor.visible = previousCursorVisible; }
-        }
-
         internal static bool SuppressAction(Rewired.Player player, string action)
         {
             var self = Instance;
             if (!self || player.id != 0 || self.readingOwnInput || !Plugin.PlayerCarryEnabled.Value) return false;
-            bool hands = BlockLocalInput || self.selectorOpen;
-            if (action == "Escape Menu") return self.selectorOpen || self.cancelledFrame == Time.frameCount;
+            bool hands = BlockLocalInput;
+            if (action == "Escape Menu") return false;
             if (action == "Main Action") return hands || self.consumedFrame == Time.frameCount;
             if (action == "Secondary Action" || action == "Drop Item" || action == "Open Builder" || action == "Build") return hands;
-            if (action == "Menu Next" || action == "Menu Previous") return self.selectorOpen ||
-                (self.hostSupported && self.clientReady && self.products.Length > 0 && LocalPlayer && (LocalPlayer.equippedItem == 0 || LocalPlayer.equippedItem == 1) && WorldReady);
+            if (action == "Menu Next" || action == "Menu Previous") return self.hostSupported && self.clientReady && LocalPlayer && (self.products.Length > 0 || LocalPlayer.equippedItem == 1) && (LocalPlayer.equippedItem == 0 || LocalPlayer.equippedItem == 1) && WorldReady;
             return false;
         }
 
-        internal static bool SelectorOpen => Instance && Instance.selectorOpen;
+        internal static bool SelectorOpen => false;
         private static string ProductName(int id) => LocalizationManager.instance ? LocalizationManager.instance.GetLocalizationString("product" + id) : "Producto " + id;
 
         private GUIStyle cardName, cardQuantity, cardTitle;
@@ -231,48 +203,23 @@ namespace InventarioCompras
                 GUI.Box(new Rect(left, top, width, 166), "Tus cajas · " + (products.Length + (player.equippedItem == 1 ? 1 : 0)) + "/6");
                 for (int i = 0; i < 6; i++)
                 {
-                    int slot = i - 1; bool active = i == 0;
-                    bool exists = active ? player.equippedItem == 1 : slot < products.Length;
+                    int slot = Array.IndexOf(cargoSlots,i); bool active = i == activeSlot;
+                    bool exists = active ? player.equippedItem == 1 : slot >= 0 && slot < products.Length;
                     int id = active ? player.extraParameter1 : exists ? products[slot] : -1;
                     int units = active ? player.extraParameter2 : exists ? quantities[slot] : -1;
                     float cardWidth = (width - 20) / 6;
                     var rect = new Rect(left + 10 + i * cardWidth, top + 24, cardWidth - 5, 88);
-                    var old = GUI.backgroundColor; if (active && exists) GUI.backgroundColor = new Color(.35f, .7f, .35f);
+                    var old = GUI.backgroundColor; if (active) GUI.backgroundColor = new Color(.35f, .7f, .35f);
                     GUI.Box(rect, ""); GUI.backgroundColor = old;
-                    GUI.Label(new Rect(rect.x, rect.y + 1, rect.width, 16), active && exists ? "EN MANO" : exists ? "CAJA " + (i + 1) : "HUECO " + (i + 1), cardTitle);
+                    GUI.Label(new Rect(rect.x, rect.y + 1, rect.width, 16), active ? exists ? "EN MANO" : "LIBRE ✓" : exists ? "CAJA " + (i + 1) : "HUECO " + (i + 1), cardTitle);
                     if (!exists) continue;
                     DrawProductIcon(new Rect(rect.x + rect.width / 2 - 16, rect.y + 18, 32, 32), id);
                     GUI.Label(new Rect(rect.x + 3, rect.y + 48, rect.width - 6, 23), ProductName(id), cardName);
                     GUI.Label(new Rect(rect.x, rect.y + 71, rect.width, 16), units == 0 ? "Vacía" : units + " u.", cardQuantity);
                 }
                 GUI.Label(new Rect(left + 12, top + 115, width - 24, 21), notice);
-                string key = selectorKey == KeyCode.None ? "" : " · " + selectorKey + ": cambiar / mantener: elegir";
-                GUI.Label(new Rect(left + 12, top + 139, width - 24, 21), "Clic: recoger · rueda: cambiar" + key);
-                if (!selectorOpen) return;
-                float menuLeft = (screenWidth - 630) / 2, menuTop = (screenHeight - 284) / 2;
-                GUI.Box(new Rect(menuLeft - 12, menuTop - 34, 654, 300), "Elige una caja y suelta " + selectorKey + " · ESC: cancelar");
-                hoveredSlot = -1;
-                var pointer = new Vector2(Input.mousePosition.x / scale, (Screen.height - Input.mousePosition.y) / scale);
-                for (int i = 0; i < 6; i++)
-                {
-                    int slot = i - 1; bool active = i == 0;
-                    var rect = new Rect(menuLeft + i % 3 * 210, menuTop + i / 3 * 108, 200, 98);
-                    bool exists = active ? player.equippedItem == 1 : slot < products.Length;
-                    int id = active ? player.extraParameter1 : exists ? products[slot] : -1;
-                    int units = active ? player.extraParameter2 : exists ? quantities[slot] : -1;
-                    bool hover = exists && !active && rect.Contains(pointer);
-                    if (hover) hoveredSlot = slot;
-                    var old = GUI.backgroundColor; if (hover) GUI.backgroundColor = new Color(.3f, .8f, .5f);
-                    GUI.Box(rect, active ? "EN MANO" : exists ? "CAJA " + (i + 1) : "LIBRE"); GUI.backgroundColor = old;
-                    if (!exists) continue;
-                    DrawProductIcon(new Rect(rect.x + 10, rect.y + 32, 44, 44), id);
-                    GUI.Label(new Rect(rect.x + 62, rect.y + 23, 128, 40), ProductName(id), cardName);
-                    GUI.Label(new Rect(rect.x + 62, rect.y + 66, 128, 22), units == 0 ? "Vacía · reciclaje" : units + " unidades", cardQuantity);
-                    if (hover && Event.current.type == EventType.MouseDown && Event.current.button == 0 && !BlockLocalInput)
-                    { CloseSelector(); keyPressed = false; consumedFrame = Time.frameCount; RequestAction(2, player, slot); Event.current.Use(); return; }
-                }
-                if (player.equippedItem == 1 && products.Length < 5 && !BlockLocalInput && GUI.Button(new Rect(menuLeft + 185, menuTop + 225, 260, 28), "Guardar caja y dejar manos libres"))
-                { CloseSelector(); keyPressed = false; consumedFrame = Time.frameCount; RequestAction(1, player); }
+                string key = selectorKey == KeyCode.None ? "" : " · " + selectorKey + ": FIFO entre cajas";
+                GUI.Label(new Rect(left + 12, top + 139, width - 24, 21), "Rueda: seis huecos, incluidos libres" + key);
             }
             finally { GUI.matrix = oldMatrix; }
         }
@@ -294,12 +241,6 @@ namespace InventarioCompras
             if (!PlayerCargo.SuppressAction(__instance, name)) return true;
             __result = false; return false;
         }
-    }
-
-    [HarmonyPatch(typeof(CustomCameraController), "LateUpdate")]
-    internal static class CargoSelectorCameraPatch
-    {
-        private static bool Prefix() => !PlayerCargo.SelectorOpen;
     }
 
     [HarmonyPatch]

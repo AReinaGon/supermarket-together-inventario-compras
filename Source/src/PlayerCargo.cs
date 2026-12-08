@@ -15,7 +15,7 @@ namespace InventarioCompras
     {
         internal static PlayerCargo Instance;
         private const string Capability = "InventarioComprasCargo";
-        private const string Protocol = "2:0.8.1";
+        private const string Protocol = "3:0.9.0";
         private readonly Dictionary<int, Peer> peers = new Dictionary<int, Peer>();
         private NetworkConnection clientConnection;
         private bool serverRegistered, clientReady, applying;
@@ -24,6 +24,8 @@ namespace InventarioCompras
         private int sequence, revision, completedSequence, appliedEpoch, handGeneration;
         private int confirmedSequence = -1, confirmedEpoch = -1;
         private int[] products = Array.Empty<int>(), quantities = Array.Empty<int>();
+        private int activeSlot;
+        private int[] cargoSlots = Array.Empty<int>();
         private Pending pending;
         private string notice = "Recoge varias cajas con el clic habitual.";
         private float nextHandshake, nextRetry, nextServerAudit;
@@ -49,7 +51,7 @@ namespace InventarioCompras
             public readonly List<Transfer> RecoverStored = new List<Transfer>();
             public Transfer RecoverHand;
         }
-        private sealed class Transfer { public GameObject Physical; public CargoBox Box; }
+        private sealed class Transfer { public GameObject Physical; public CargoBox Box; public int Slot; }
 
         private void Awake() { Instance = this; PlayerCargoMessages.Register(); }
         private static PlayerNetwork FindPlayer(NetworkIdentity identity) => identity ? identity.GetComponent<PlayerNetwork>() ?? identity.GetComponentInChildren<PlayerNetwork>() : null;
@@ -77,6 +79,7 @@ namespace InventarioCompras
                 sequence = revision = completedSequence = appliedEpoch = 0;
                 confirmedSequence = confirmedEpoch = -1;
                 products = quantities = Array.Empty<int>();
+                cargoSlots=Array.Empty<int>(); activeSlot=0;
                 ResetControls();
                 if (clientConnection != null) { PlayerCargoMessages.Register(); NetworkClient.ReplaceHandler<CargoReply>(OnReply); }
             }
@@ -172,6 +175,7 @@ namespace InventarioCompras
             Kind = kind, Sequence = seq, Revision = peer.Inventory.Revision, HandChanged = changed,
             Equipped = peer.HandEquipped, Product = peer.HandProduct, Units = peer.HandUnits,
             Products = peer.Inventory.Boxes.Select(b => b.Product).ToArray(), Quantities = peer.Inventory.Boxes.Select(b => b.Units).ToArray(),
+            ActiveSlot=peer.Inventory.ActiveSlot,Slots=peer.Inventory.BoxSlots.ToArray(),
             Message = message, Epoch = epoch
         };
 
@@ -181,7 +185,7 @@ namespace InventarioCompras
             {
                 if (!NetworkServer.active || !GameData.Instance) return;
                 var peer = GetPeer(connection); if (peer == null) return;
-                if (request.Action == 0) { connection.Send(State(peer, request.Sequence, false, "Carga lista: clic para recoger · rueda para cambiar.")); return; }
+                if (request.Action == 0) { connection.Send(State(peer, request.Sequence, false, "Carga lista: rueda con huecos libres · Q para FIFO entre cajas.")); return; }
                 if (request.Action == 3)
                 {
                     if (request.Sequence == peer.LastReply.Sequence && request.Epoch == peer.LastReply.Epoch)
@@ -229,6 +233,11 @@ namespace InventarioCompras
                         if (!TryCollect(peer, request, hand, out var next, out message)) { }
                         else { SetHand(peer, next); changed = true; }
                     }
+                    else if (request.Action == 6)
+                    {
+                        if (!peer.Inventory.SelectSlot(request.Slot,hand,request.Revision,out var next)) message="Ese hueco ya está seleccionado o no está disponible.";
+                        else { SetHand(peer,next); changed=true; message=next==null?"Manos libres: puedes recoger otra caja.":"Caja seleccionada."; }
+                    }
                     else message = "Acción no reconocida.";
                 }
                 peer.LastReply = State(peer, request.Sequence, changed, message);
@@ -259,6 +268,7 @@ namespace InventarioCompras
             if (reply.Kind == 3) { if (saveSession.End(reply.Epoch)) notice = reply.Message; return; }
             if (reply.Revision < revision) return;
             revision = reply.Revision; products = reply.Products ?? Array.Empty<int>(); quantities = reply.Quantities ?? Array.Empty<int>();
+            activeSlot=reply.ActiveSlot; cargoSlots=reply.Slots??Array.Empty<int>();
             bool matches = pending != null && pending.Request.Sequence == reply.Sequence;
             if (matches && !reply.HandChanged && pending.Request.Action == 5 && reply.Message != null && reply.Message.Contains("sincroniz"))
             {
@@ -396,7 +406,7 @@ namespace InventarioCompras
                 if (!peer.SavePrepared) continue; // An aborted handshake must not replace an in-flight hand reply.
                 foreach (var transfer in peer.RecoverStored)
                     if (PhysicalMatches(transfer))
-                        peer.Inventory.Store(transfer.Box, peer.Inventory.Revision, () => WorldBoxOwnership.Consume(transfer.Physical.GetComponent<BoxData>()));
+                        peer.Inventory.RestoreStored(transfer.Box, transfer.Slot, peer.Inventory.Revision, () => WorldBoxOwnership.Consume(transfer.Physical.GetComponent<BoxData>()));
                 bool handChanged = peer.RecoverHand != null && peer.Player.equippedItem == 0 && PhysicalMatches(peer.RecoverHand);
                 if (handChanged)
                 {
@@ -407,7 +417,14 @@ namespace InventarioCompras
                 peer.LastReply = State(peer, 0, handChanged, "Guardado terminado; carga restaurada.", 1, Instance.saveEpoch * 2 + 1);
                 peer.Connection.Send(peer.LastReply);
                 }
-                catch (Exception ex) { Plugin.Log.LogError("No se pudo restaurar toda la carga después de guardar: " + ex); }
+                catch (Exception ex)
+                {
+                    Plugin.Log.LogError("No se pudo restaurar toda la carga después de guardar: " + ex);
+                    // Even a partial restoration must publish the new slot map.
+                    // Remaining physical boxes stay recoverable in the world.
+                    peer.LastReply=State(peer,0,peer.Transition,"Carga actualizada; las cajas no recuperadas siguen en el suelo.",1,Instance.saveEpoch*2+1);
+                    if(peer.Player && NetworkServer.connections.ContainsKey(peer.Connection.connectionId)) peer.Connection.Send(peer.LastReply);
+                }
                 finally
                 {
                     peer.SavePrepared = false;
@@ -444,7 +461,7 @@ namespace InventarioCompras
             {
                 Vector3 position = (peer.Player ? peer.Player.transform.position : peer.Position) + new Vector3((offset % 3 - 1) * .5f, 1, offset / 3 * .5f);
                 peer.Inventory.TransferFirst(box => {
-                    if (recover) peer.RecoverStored.Add(new Transfer { Box = box, Physical = SpawnTracked(position, box) });
+                    if (recover) peer.RecoverStored.Add(new Transfer { Box = box, Slot=peer.Inventory.FirstSlot, Physical = SpawnTracked(position, box) });
                     else GameData.Instance.GetComponent<ManagerBlackboard>().SpawnBoxFromEmployee(position, box.Product, box.Units);
                 }); offset++;
             }
@@ -468,7 +485,7 @@ namespace InventarioCompras
             return false;
         }
 
-        private void OnDestroy() { CloseSelector(); if (Instance == this) Instance = null; }
+        private void OnDestroy() { if (Instance == this) Instance = null; }
     }
 
     [HarmonyPatch(typeof(PlayerNetwork), "Update")]

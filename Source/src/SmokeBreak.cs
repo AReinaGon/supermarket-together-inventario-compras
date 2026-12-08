@@ -21,6 +21,10 @@ namespace InventarioCompras
             public SmokeBreakReply LastReply;
             public SmokeBreakReply? Active;
         }
+        private sealed class ExteriorSample { public Vector3 Position; public float Until; public bool Outside; }
+        private readonly Dictionary<uint,ExteriorSample> exterior = new Dictionary<uint,ExteriorSample>();
+        private static readonly Vector3[] ProbeDirections = { Vector3.forward,Vector3.back,Vector3.left,Vector3.right,
+            new Vector3(.7071f,0,.7071f),new Vector3(-.7071f,0,.7071f),new Vector3(.7071f,0,-.7071f),new Vector3(-.7071f,0,-.7071f) };
         private readonly Dictionary<int, Peer> peers = new Dictionary<int, Peer>();
         private readonly Dictionary<uint, SmokeBreakVisual> visuals = new Dictionary<uint, SmokeBreakVisual>();
         private static readonly KeyCode[] Keys = { KeyCode.H, KeyCode.J, KeyCode.K, KeyCode.N, KeyCode.M, KeyCode.R, KeyCode.T, KeyCode.G, KeyCode.V, KeyCode.B, KeyCode.U, KeyCode.I, KeyCode.O, KeyCode.P, KeyCode.L, KeyCode.Y, KeyCode.F, KeyCode.C, KeyCode.X, KeyCode.Z, KeyCode.Q, KeyCode.E };
@@ -30,9 +34,8 @@ namespace InventarioCompras
         private bool registered, ready;
         private string serverSession, session, notice;
         private SmokeBreakRequest? pending;
-        private float nextHello, nextRetry, nextKeyAudit, nextAudit, noticeUntil, nextDoorSearch;
+        private float nextHello, nextRetry, nextKeyAudit, nextAudit, noticeUntil;
         private double localNextAllowed;
-        private GameObject doors;
         private KeyCode key;
         private bool Supported => NetworkServer.active || SharedBoard.RemoteLinked;
         private static PlayerNetwork FindPlayer(NetworkIdentity id) => id ? id.GetComponent<PlayerNetwork>() ?? id.GetComponentInChildren<PlayerNetwork>() : null;
@@ -43,6 +46,7 @@ namespace InventarioCompras
         private void Awake() { SmokeBreakMessages.Register(); }
         private void Update()
         {
+            foreach (var visual in visuals.Values) visual.RestorePose();
             if (NetworkServer.active && !registered)
             { SmokeBreakMessages.Register(); NetworkServer.ReplaceHandler<SmokeBreakRequest>(OnRequest); registered = true; }
             if (!NetworkServer.active && registered) { peers.Clear(); registered = false; }
@@ -53,7 +57,7 @@ namespace InventarioCompras
             if (!ReferenceEquals(connection, NetworkClient.connection) || identity != playerId || world != clientWorld)
             {
                 ClearVisuals(); connection = NetworkClient.connection; identity = playerId; world = clientWorld;
-                ready = false; pending = null; session = null; sequence = 0; localNextAllowed = 0; nextHello = 0; doors = null; nextDoorSearch = 0;
+                ready = false; pending = null; session = null; sequence = 0; localNextAllowed = 0; nextHello = 0; exterior.Clear();
                 if (connection != null) { SmokeBreakMessages.Register(); NetworkClient.ReplaceHandler<SmokeBreakReply>(OnReply); }
             }
             if (NetworkServer.active && Time.unscaledTime >= nextAudit)
@@ -66,7 +70,7 @@ namespace InventarioCompras
                     { Stop(peer); peers.Remove(pair.Key); continue; }
                     var sync = peer.Player.GetComponent<PlayerSyncCharacter>();
                     if (peer.Active.HasValue && (!Plugin.SmokeEnabled.Value || EmployeeCargo.Saving || peer.Player.equippedItem != 0 ||
-                        (sync && sync.inVehicle) || !NearDoor(peer.Player.transform.position) || NetworkTime.time - peer.Active.Value.StartedAt >= SmokeBreakRules.Duration)) Stop(peer);
+                        (sync && sync.inVehicle) || !IsExterior(peer.Player) || NetworkTime.time - peer.Active.Value.StartedAt >= SmokeBreakRules.Duration)) Stop(peer);
                 }
             }
             var player = LocalPlayer;
@@ -78,29 +82,38 @@ namespace InventarioCompras
             { nextRetry = Time.unscaledTime + 2; NetworkClient.Send(pending.Value); }
             bool active = visuals.ContainsKey(identity);
             bool canStay = Plugin.SmokeEnabled.Value && WorldReady && !FirstPersonController.Instance.inVehicle &&
-                player.equippedItem == 0 && !PlayerCargo.BlockLocalInput && !PlayerCargo.SelectorOpen && !EmployeeCargo.Saving && NearDoor(player.transform.position);
+                player.equippedItem == 0 && !PlayerCargo.BlockLocalInput && !PlayerCargo.SelectorOpen && !EmployeeCargo.Saving && IsExterior(player);
             if (active && !canStay) { Request(2); return; }
             if (!WorldReady || key == KeyCode.None || !Input.GetKeyDown(key)) return;
             if (active) { Request(2); return; }
             if (!Plugin.SmokeEnabled.Value) return;
-            bool nearDoor = NearDoor(player.transform.position);
-            Plugin.Log.LogInfo("Pausa solicitada: cerca de entrada=" + nearDoor + ", mano=" + player.equippedItem + ", conexion lista=" + ready);
+            bool outside = IsExterior(player);
+            Plugin.Log.LogInfo("Pausa solicitada: exterior=" + outside + ", mano=" + player.equippedItem + ", conexion lista=" + ready);
             var reason = SmokeBreakRules.Check(Plugin.SmokeEnabled.Value, !ready || pending.HasValue || PlayerCargo.BlockLocalInput || PlayerCargo.SelectorOpen || EmployeeCargo.Saving,
-                player.equippedItem == 0, nearDoor, FirstPersonController.Instance.inVehicle, NetworkTime.time, localNextAllowed);
+                player.equippedItem == 0, outside, FirstPersonController.Instance.inVehicle, NetworkTime.time, localNextAllowed);
             if (reason != SmokeBreakReason.Ready) { Notice(SmokeBreakRules.Explain(reason)); return; }
             Request(1);
         }
 
-        private bool NearDoor(Vector3 position)
+        private bool IsExterior(PlayerNetwork player)
         {
-            if (!doors && Time.unscaledTime >= nextDoorSearch) { nextDoorSearch = Time.unscaledTime + 2; doors = GameObject.Find("EntryDoors"); }
-            if (doors)
-                foreach (Transform door in doors.transform)
-                    if (SmokeBreakRules.NearDoor(position.x, position.y, position.z, door.position.x, door.position.y, door.position.z)) return true;
-            if (NPC_Manager.Instance && NPC_Manager.Instance.exitPoints)
-                foreach (Transform door in NPC_Manager.Instance.exitPoints)
-                    if (SmokeBreakRules.NearDoor(position.x, position.y, position.z, door.position.x, door.position.y, door.position.z)) return true;
-            return false;
+            Vector3 position=player.transform.position;
+            if(exterior.TryGetValue(player.netId,out var sample) && Time.unscaledTime<sample.Until && (position-sample.Position).sqrMagnitude<.25f) return sample.Outside;
+            var controller=player.GetComponent<FirstPersonController>() ?? player.GetComponentInChildren<FirstPersonController>() ?? FirstPersonController.Instance;
+            int mask=controller?controller.GroundLayers.value:Physics.DefaultRaycastLayers;
+            Vector3 origin=position+Vector3.up*1.35f;
+            bool covered=Physics.Raycast(origin,Vector3.up,30,mask,QueryTriggerInteraction.Ignore), reachableSky=false;
+            if(covered)
+                for(int radius=2;radius<=6 && !reachableSky;radius+=2)
+                    foreach(var direction in ProbeDirections)
+                    {
+                        Vector3 target=origin+direction*radius;
+                        if(!Physics.Linecast(origin,target,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore) && !Physics.Raycast(target,Vector3.up,30,mask,QueryTriggerInteraction.Ignore))
+                        { reachableSky=true; break; }
+                    }
+            bool outside=SmokeBreakRules.IsExterior(covered,reachableSky);
+            exterior[player.netId]=new ExteriorSample { Position=position,Until=Time.unscaledTime+.25f,Outside=outside };
+            return outside;
         }
         private void AuditKey()
         {
@@ -141,10 +154,10 @@ namespace InventarioCompras
             if (request.Action == 2) { Stop(peer, request.Sequence); return; }
             var sync = player.GetComponent<PlayerSyncCharacter>();
             var reason = SmokeBreakRules.Check(Plugin.SmokeEnabled.Value, EmployeeCargo.Saving || peer.Active.HasValue, player.equippedItem == 0,
-                NearDoor(player.transform.position), sync && sync.inVehicle, NetworkTime.time, peer.NextAllowed);
+                IsExterior(player), sync && sync.inVehicle, NetworkTime.time, peer.NextAllowed);
             peer.LastReply = new SmokeBreakReply { Kind = 3, Sequence = request.Sequence, Player = client.identity.netId, Session = serverSession, Reason = reason };
             if (reason != SmokeBreakReason.Ready) { Plugin.Log.LogInfo("Pausa rechazada: " + reason); client.Send(peer.LastReply); return; }
-            Plugin.Log.LogInfo("Pausa iniciada junto a la entrada.");
+            Plugin.Log.LogInfo("Pausa iniciada en el exterior.");
             peer.NextAllowed = NetworkTime.time + SmokeBreakRules.Cooldown;
             peer.LastReply.Kind = 1; peer.LastReply.StartedAt = NetworkTime.time; peer.Active = peer.LastReply;
             Broadcast(peer.LastReply);
@@ -198,7 +211,7 @@ namespace InventarioCompras
         {
             var player = LocalPlayer;
             if (!Plugin.SmokeEnabled.Value || !player || !GameData.Instance || !WorldReady ||
-                !SmokeBreakRules.HintVisible(NearDoor(player.transform.position),Time.unscaledTime,noticeUntil)) return;
+                !SmokeBreakRules.HintVisible(IsExterior(player),Time.unscaledTime,noticeUntil)) return;
             string text = Time.unscaledTime < noticeUntil ? notice : !ready ? "Pausa en la puerta: conectando…" :
                 key == KeyCode.None ? "Pausa: no hay tecla libre; revisa los controles." : visuals.ContainsKey(identity) ? key + ": terminar la pausa" :
                 key + ": fumarse un porro · manos libres";

@@ -1,26 +1,21 @@
-﻿INSTALAR INVENTARIO Y COMPRAS 0.8.1
+﻿INSTALAR INVENTARIO Y COMPRAS 0.9.0
 
 1. Extrae todo el ZIP.
 2. Guarda y cierra Supermarket Together.
-3. Ejecuta Instalar.cmd y espera "Instalacion completada".
-4. Anfitrion e invitados necesitan 0.8.1 y reiniciar el juego.
-5. El anfitrion abre su partida y el invitado se une normalmente.
+3. Ejecuta Instalar.cmd y espera Instalacion completada.
+4. Anfitrion e invitados necesitan 0.9.0 y reiniciar.
 
-CORREGIDO: el aviso se muestra junto a la entrada tambien bajo el tejadillo.
-H lejos de la puerta muestra un mensaje en vez de no hacer nada.
+CAJAS: rueda = seis huecos fijos, incluidos vacios; seleccionar uno vacio deja la
+mano libre. Q = siguiente caja en FIFO circular, saltando huecos libres. Si Q esta
+ocupada, el indicador muestra otra letra cercana libre. No hay que mantener Q ni
+pulsar Guardar. Recoge con clic normal hasta seis cajas. Empleados: almacenamiento
+tres; los demas una. Sus limites y devolucion al almacen se conservan.
 
-Sal a la puerta con la mano libre. Abajo a la izquierda veras una tecla
-(H si esta libre) para la pausa con porro, mechero y humo. Pulsa otra vez para terminar.
+PAUSA: ahora en todo el exterior, tambien detras. Con mano libre pulsa la tecla
+indicada (H si esta libre). El gesto de brazo y mano acompana al porro y al mechero.
+Otra pulsacion cancela. No cambia ventas, velocidad ni inventarios.
 
-En la pizarra abre Que hago ahora para ver que reponer del almacen.
-Ver todos por reponer abre la lista completa. Vista alterna compra, reponer y todos.
-
-Jugadores: seis cajas, inventario visible abajo a la derecha, clic para recoger,
-rueda para cambiar y una tecla libre cercana a WASD para elegir.
-Solo Almacenamiento lleva tres cajas. Los demas empleados llevan una.
-Al cambiar de tarea devuelve todo a huecos compatibles; si estan llenos, a sobrantes.
-La pizarra conserva las metricas y la lista de compra compartida.
+PIZARRA: Que hago ahora conserva las tareas de reposicion y la lista compartida.
 Preparar una propuesta no compra: confirma en Productos.
-
-COMPROBAR.cmd revisa sin instalar. Backups contiene la copia previa de este PC.
-Consulta PRUEBA-RAPIDA.txt para probar esta entrega y README.md para los detalles.
+Consulta PRUEBA-RAPIDA.txt. COMPROBAR.cmd revisa sin instalar.
+Backups contiene las partidas y el mod anterior de este PC.

@@ -1,51 +1,36 @@
-# Inventario y compras 0.8.1 · Supermarket Together
+# Inventario y compras 0.9.0 · Supermarket Together
 
-**[Descargar 0.8.1 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.8.1/InventarioCompras-0.8.1-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.8.1)
+**[Descargar 0.9.0 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.9.0/InventarioCompras-0.9.0-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.9.0)
 
 Extrae el ZIP, guarda y cierra el juego y ejecuta **Instalar.cmd**. El anfitrión y
-los invitados deben instalar **0.8.1** y reiniciar. Windows x64, BepInEx 5.4.23.6,
+los invitados deben instalar **0.9.0** y reiniciar. Windows x64, BepInEx 5.4.23.6,
 build del juego 26817640. Esta entrega es para probar los cambios dentro del juego;
 se ha preparado sin arrancarlo.
 
-## Corrección 0.8.1: aviso bajo el tejadillo
+## Nuevo: pausa en todo el exterior
 
-El aviso de la pausa usa la proximidad a la entrada y ya no se oculta porque haya
-un techo encima. Funciona junto a las puertas también bajo el tejadillo del acceso.
-Se incluyen los puntos de salida de clientes como referencia alternativa de entrada.
-Pulsar la tecla lejos de la puerta muestra durante cuatro segundos qué falta, en
-vez de ignorar la pulsación. Se mantienen los requisitos de manos libres, no estar
-en un vehículo ni un menú, y esperar al final de las operaciones de inventario/guardado.
+La pausa funciona delante, detrás y en los laterales de la tienda. Se reconoce el
+exterior por cielo abierto o un acceso despejado al cielo en porches y tejadillos;
+ya no depende de la distancia a la puerta principal. Con la mano activa libre,
+pulsa la tecla indicada abajo a la izquierda (**H** si está libre) para sacar el
+porro, encenderlo y dar tres caladas con humo. Otra pulsación termina la pausa.
 
-El registro confirma la tecla elegida y, al pulsarla, si se detecta la entrada,
-qué llevas en la mano y si la conexión está lista. No registra nombres ni posiciones.
+El brazo del personaje acompaña al porro al dar las caladas y la otra mano acerca
+el mechero para encenderlo. Al terminar o cancelar se restaura su movimiento normal.
+La vista en primera persona conserva las manos sencillas. No se sustituyen objetos
+equipados ni se alteran ventas, velocidad, dinero, inventarios o estadísticas.
 
-## Pausa en la puerta
+Se cancela al entrar en un interior cerrado, coger una caja/herramienta, entrar en
+un vehículo, abrir un menú, guardar o desconectarse. Puedes caminar y mirar durante
+la pausa. Las cajas guardadas se conservan; solo hace falta tener libre la mano.
 
-Sal a la puerta del supermercado y deja libre la mano. Abajo a la izquierda aparece
-la tecla para **fumarse un porro**. El mod busca una letra libre, empezando por **H**,
-sin ocupar los controles del juego ni la tecla del selector de cajas. Pulsa una vez
-para sacar el porro y encenderlo con un mechero. La animación sencilla muestra llama,
-punta encendida y tres caladas con humo durante unos 12 segundos.
+Los otros jugadores con 0.9.0 pueden ver el gesto y el humo. No se guarda en la
+partida. Los objetos y partículas se retiran al terminar. Hay una breve espera
+entre pausas. En la sección `[Pausa]` de la configuración, `Habilitada = true` activa
+la opción y `Tecla = None` selecciona una letra libre automáticamente.
 
-Pulsa otra vez para terminar. Se cancela al alejarte de la entrada, coger una caja o
-herramienta, entrar en un vehículo, abrir un menú o comenzar un guardado. Puedes
-seguir mirando y caminando. Las cajas guardadas en tu inventario se conservan;
-solo se necesita tener libre la mano activa. Hay una breve espera entre pausas.
-
-Los otros jugadores con 0.8.1 pueden ver el porro, el mechero y el humo. Usa objetos
-visuales propios, sin equipar objetos nativos ni mover huesos del personaje. Es un
-detalle cosmético: no cambia ventas, velocidad, dinero, inventarios ni estadísticas.
-No se guarda en la partida. Al terminar o desconectarte se retiran los objetos y
-las partículas. Se limita el número de partículas y no se crean cajas ni colisiones.
-
-En `BepInEx/config/antonio.supermarkettogether.inventariocompras.cfg`, sección
-`[Pausa]`: `Habilitada = true` activa la opción y `Tecla = None` deja elegir una letra
-libre automáticamente. El aviso muestra siempre la tecla efectiva. Si el anfitrión
-desactiva la pausa, se rechaza también para los invitados.
-
-La lógica y los mensajes se han probado sin ejecutar el juego. La animación,
-materiales y partículas necesitan comprobarse dentro de la partida; es una
-animación de objetos sencillos, preparada sin nuevos modelos ni texturas externas.
+La detección de exterior y la nueva pose necesitan la comprobación en vuestra
+partida; se han preparado sin manejar ni cerrar el juego que estaba abierto.
 
 ## Qué hago ahora
 
@@ -70,22 +55,28 @@ almacén. No añade reservas ni acciones automáticas, y conserva las compras y 
 comportamiento de cajas de la versión anterior. Los empleados pueden seguir
 trabajando mientras consultáis, por lo que las cantidades pueden cambiar.
 
-## Jugadores: inventario de seis cajas
+## Jugadores: seis huecos fijos, rueda y Q
 
-Seis huecos siempre visibles abajo a la derecha, con imagen del producto, nombre,
-unidades restantes y caja activa resaltada. Los huecos se muestran también vacíos.
-Una caja vacía sigue ocupando un hueco hasta que la dejes o recicles.
+El inventario sigue visible abajo a la derecha con producto, unidades y hueco
+seleccionado. Los seis huecos mantienen su posición al cambiar de caja.
 
-- Usa el clic habitual para encadenar la recogida de cajas sueltas, hasta seis.
-- La rueda cambia de caja. El indicador muestra una tecla libre cercana a WASD:
-  pulsar cambia de caja y mantener abre el selector. Suéltala para elegir.
-- Al agotar una caja se prioriza otra del mismo producto. Para pasar a un producto
-  diferente, suelta la acción principal antes de continuar.
-- Colocar, soltar y reciclar usan los controles normales. No se usan F6 ni F7.
-- Durante la confirmación de una caja o guardado puedes seguir caminando.
+- **Rueda:** recorre los seis huecos en ambos sentidos, incluidos los vacíos. Al
+  seleccionar uno vacío guardas la caja activa y dejas la mano libre para recoger
+  otra. Desaparece el paso de mantener Q y pulsar un botón para guardar.
+- **Q:** cada pulsación pasa a la siguiente caja en orden FIFO circular, saltando
+  los huecos sin caja. Si Q está asignada en el juego, se usa otra letra cercana
+  libre y el indicador muestra cuál. Mantener la tecla ya no abre un menú.
+- **Clic habitual:** recoge cajas sueltas. Si llevas una en mano y queda sitio,
+  se guarda automáticamente y recoges la nueva en un hueco libre.
+- Una caja vacía sigue siendo una caja hasta que la dejes o recicles. Q puede
+  seleccionarla; la rueda distingue esa caja vacía de un hueco sin caja.
+- Con seis cajas, los seis huecos están ocupados. Deja una caja si necesitas sitio.
 
-La animación muestra una sola caja en mano. Los otros huecos son inventario;
-no se apilan seis modelos físicos sobre el personaje.
+Colocar, soltar y reciclar mantienen los controles normales. Al agotar una caja se
+prioriza otra del mismo producto; para cambiar de producto suelta la acción principal.
+Caminar y mirar permanecen disponibles durante las confirmaciones. Los autoguardados
+con la partida abierta conservan el hueco seleccionado y las posiciones del inventario.
+La animación sigue mostrando una sola caja en mano, sin modelos apilados.
 
 ## Empleados: almacenamiento tres, los demás una
 
@@ -160,7 +151,7 @@ Se conservan los umbrales por partida. En
 `BepInEx/config/antonio.supermarkettogether.inventariocompras.cfg`:
 
 - Empleados: `TransporteMultiple`, `MaximoCajas` (1–3, solo almacenamiento) y radio.
-- Jugadores: `TransporteMultiple` y `SelectorCarga`. `None` busca una tecla cercana
+- Jugadores: `TransporteMultiple` y `SelectorCarga` (FIFO circular). `None` busca una tecla cercana
   libre entre Q, R, Z, X, C, T, V, G y B; si no hay ninguna, queda la rueda.
 
 Registro para incidencias: `BepInEx/LogOutput.log`. El paquete contiene fuentes y
@@ -168,12 +159,12 @@ pruebas propias, sin código ni DLL del juego. BepInEx se descarga desde su repo
 
 ## Validación
 
-Compilación con **0 errores y 0 advertencias**. **174.269 comprobaciones automáticas**
+Compilación con **0 errores y 0 advertencias**. **244.809 comprobaciones automáticas**
 de lógica y mensajes superadas, con secuencias reproducibles: propiedad de cajas,
 cantidades, cajas vacías, fallos de recogida, cargas antiguas, almacén lleno,
 recuperación parcial, guardados aplazados y concurrentes, mensajes antiguos,
 presupuestos, propuestas repetidas, historial nativo en modo lectura y codec Mirror.
-Inspección de metadatos: 38 métodos objetivo presentes y patrón del límite de cajas
+Inspección de metadatos: 37 métodos objetivo presentes y patrón del límite de cajas
 del autoguardado confirmado en el build instalado.
 
 **No se ha arrancado el juego para validar esta entrega.** Queda la prueba de

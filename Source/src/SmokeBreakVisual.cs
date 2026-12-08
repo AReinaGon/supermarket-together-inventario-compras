@@ -14,6 +14,8 @@ namespace InventarioCompras
         private readonly List<Material> materials = new List<Material>();
         private readonly System.Random random;
         private GameObject root, joint, lighter, flame, ember;
+        private GameObject rightHand,leftHand;
+        private SmokeBreakArmPose arms;
         private Material emberMaterial;
         private Texture2D texture;
         private ParticleSystem smoke;
@@ -45,11 +47,13 @@ namespace InventarioCompras
             var renderer = go.GetComponent<Renderer>(); renderer.sharedMaterial = material; renderer.shadowCastingMode = ShadowCastingMode.Off; renderer.receiveShadows = false;
             return go;
         }
-        private void Hand(Transform parent, Material skin)
+        private GameObject Hand(Transform parent, Material skin)
         {
-            Part("Mano sencilla", PrimitiveType.Sphere, parent, new Vector3(.012f,-.044f,.008f), new Vector3(.055f,.065f,.045f), skin);
+            var hand=Node("Mano de apoyo",parent);
+            Part("Mano sencilla", PrimitiveType.Sphere, hand.transform, new Vector3(.012f,-.044f,.008f), new Vector3(.055f,.065f,.045f), skin);
             for (int i = 0; i < 3; i++)
-                Part("Dedo", PrimitiveType.Capsule, parent, new Vector3(-.012f+i*.012f,-.019f,.012f), new Vector3(.011f,.021f,.011f), skin).transform.localRotation = Quaternion.Euler(55,0,0);
+                Part("Dedo", PrimitiveType.Capsule, hand.transform, new Vector3(-.012f+i*.012f,-.019f,.012f), new Vector3(.011f,.021f,.011f), skin).transform.localRotation = Quaternion.Euler(55,0,0);
+            return hand;
         }
         private void Build()
         {
@@ -66,7 +70,8 @@ namespace InventarioCompras
             Part("Metal", PrimitiveType.Cube, lighter.transform, new Vector3(0,.032f,0), new Vector3(.029f,.014f,.02f), metal);
             flame = Part("Llama", PrimitiveType.Sphere, lighter.transform, new Vector3(0,.061f,0), new Vector3(.014f,.039f,.014f), Solid(new Color(1,.46f,.035f)));
             Part("Centro de llama", PrimitiveType.Sphere, flame.transform, new Vector3(0,-.12f,0), new Vector3(.48f,.65f,.48f), Solid(new Color(1,.93f,.52f)));
-            if (actor.isLocalPlayer) { var skin = Solid(new Color(.63f,.41f,.28f)); Hand(joint.transform,skin); Hand(lighter.transform,skin); }
+            var skin = Solid(new Color(.63f,.41f,.28f)); rightHand=Hand(joint.transform,skin); leftHand=Hand(lighter.transform,skin);
+            if(!actor.isLocalPlayer) arms=new SmokeBreakArmPose(actor);
             BuildSmoke();
         }
         private void BuildSmoke()
@@ -125,15 +130,21 @@ namespace InventarioCompras
             bool local = actor.isLocalPlayer && Camera.main;
             Vector3 position = sync && sync.headOBJ ? sync.headOBJ.transform.position : actor.transform.position + Vector3.up*1.5f;
             if (local) { frame=Camera.main.transform; position=frame.position; }
-            root.transform.SetPositionAndRotation(position,frame.rotation);
+            Quaternion rotation=local?frame.rotation:frame.rotation*Quaternion.Euler(sync?-sync.headAngle:0,0,0);
+            root.transform.SetPositionAndRotation(position,rotation); frame=root.transform;
             float clip = local ? Mathf.Max(.48f,Camera.main.nearClipPlane+.22f) : .22f;
             float mouthClip=local?Mathf.Max(clip*.72f,Camera.main.nearClipPlane+.12f):clip*.72f;
             joint.transform.localPosition=Vector3.Lerp(new Vector3(.20f,local?-.18f:-.36f,clip),new Vector3(.035f,local?-.08f:-.035f,mouthClip),pose.Mouth);
             joint.transform.localRotation=Quaternion.Euler(-14,-38,0);
             Vector3 tip=joint.transform.TransformPoint(new Vector3(0,0,.113f));
-            float lightMove=pose.Flame?1:0;
+            float lightMove=Mathf.SmoothStep(0,1,(float)(elapsed-.2)/.5f)*(1-Mathf.SmoothStep(0,1,(float)(elapsed-2.3)/.45f));
             lighter.transform.position=Vector3.Lerp(root.transform.TransformPoint(new Vector3(-.13f,-.45f,clip)),tip-frame.up*.062f,lightMove);
             lighter.SetActive(elapsed<2.8);
+            if(arms!=null)
+            {
+                rightHand.SetActive(!arms.Pose(true,joint.transform.TransformPoint(new Vector3(.012f,-.025f,.012f))));
+                if(elapsed<2.8) leftHand.SetActive(!arms.Pose(false,lighter.transform.TransformPoint(new Vector3(0,-.015f,0))));
+            }
             flame.SetActive(pose.Flame);
             flame.transform.localScale=new Vector3(.014f,.035f+.008f*Mathf.Sin((float)elapsed*39),.014f);
             emberMaterial.color=pose.Lit?new Color(1,.17f+pose.Mouth*.26f,.025f):new Color(.15f,.13f,.12f);
@@ -147,9 +158,11 @@ namespace InventarioCompras
             }
             return true;
         }
+        public void RestorePose() => arms?.Restore();
         public void Dispose()
         {
             if (disposed) return; disposed=true;
+            RestorePose();
             if (root) { root.SetActive(false); UnityEngine.Object.Destroy(root); }
             foreach (var material in materials) if (material) UnityEngine.Object.Destroy(material);
             materials.Clear(); if (texture) UnityEngine.Object.Destroy(texture);

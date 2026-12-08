@@ -12,12 +12,12 @@ static class SmokeBreakTests
         check(SmokeBreakRules.Check(false,false,true,true,false,0,0)==SmokeBreakReason.Disabled,"disabled pause cannot start");
         check(SmokeBreakRules.Check(true,true,true,true,false,0,0)==SmokeBreakReason.Busy,"save and inventory operations prevent a new pause");
         check(SmokeBreakRules.Check(true,false,false,true,false,0,0)==SmokeBreakReason.Hands,"held boxes and tools prevent starting without replacing equipment");
-        check(SmokeBreakRules.Check(true,false,true,false,false,0,0)==SmokeBreakReason.Door,"pause cannot be requested away from entrance");
+        check(SmokeBreakRules.Check(true,false,true,false,false,0,0)==SmokeBreakReason.Outside,"pause cannot be requested inside the store");
         check(SmokeBreakRules.Check(true,false,true,true,true,0,0)==SmokeBreakReason.Vehicle,"pause cannot begin while driving");
         check(SmokeBreakRules.Check(true,false,true,true,false,15,16)==SmokeBreakReason.Cooldown && SmokeBreakRules.Check(true,false,true,true,false,16,16)==SmokeBreakReason.Ready,"cooldown has an exact retry boundary");
-        check(SmokeBreakRules.NearDoor(3,0,4,0,0,0) && !SmokeBreakRules.NearDoor(3.01,0,4,0,0,0),"entrance range uses horizontal distance with a five metre boundary");
-        check(!SmokeBreakRules.NearDoor(0,3,0,0,0,0),"another floor cannot masquerade as an entrance");
-        check(!SmokeBreakRules.NearDoor(double.NaN,0,0,0,0,0) && !SmokeBreakRules.NearDoor(0,0,0,double.PositiveInfinity,0,0),"invalid coordinates never enable an entrance action");
+        check(SmokeBreakRules.IsExterior(false,false),"open sky is exterior without any front door distance restriction");
+        check(SmokeBreakRules.IsExterior(true,true),"awning with reachable open sky remains exterior");
+        check(!SmokeBreakRules.IsExterior(true,false),"roofed interior without a clear path to open sky is not exterior");
         check(SmokeBreakRules.HintVisible(true,10,0),"entrance hint is visible without relying on the game's roof-based indoor classification");
         check(SmokeBreakRules.HintVisible(false,10,14),"a denied key press explains itself even away from the door");
         check(!SmokeBreakRules.HintVisible(false,14,14),"temporary denial hint expires at its exact boundary");
@@ -46,6 +46,15 @@ static class SmokeBreakTests
         check(gate.Accept("store-b",2)==SmokeSequenceResult.Reject && gate.Last==1,"another store session cannot change sequence state");
         check(gate.Accept("store-a",2)==SmokeSequenceResult.New && gate.Accept("store-a",1)==SmokeSequenceResult.Replay,"late start replays cannot override a newer stop");
         check(gate.Accept("store-a",0)==SmokeSequenceResult.Reject && new SmokeBreakSequence("store-b").Accept("store-b",1)==SmokeSequenceResult.New,"new world gets a fresh sequence without accepting an uninitialized request");
+        var random=new Random(908121);
+        for(int i=0;i<1000;i++)
+        {
+            double upper=.15+random.NextDouble()*.3,lower=.15+random.NextDouble()*.3;
+            check(SmokeBreakPoseMath.Elbow(upper,lower,random.NextDouble()*2,out double distance,out double along,out double height),"valid arm lengths can solve a reachable pose");
+            check(distance<=upper+lower && distance>=Math.Abs(upper-lower) && height>=0,"arm pose never stretches or inverts bone lengths");
+            check(Math.Abs(along*along+height*height-upper*upper)<1e-8 && Math.Abs((distance-along)*(distance-along)+height*height-lower*lower)<1e-8,"solved elbow preserves both native bone lengths");
+        }
+        check(!SmokeBreakPoseMath.Elbow(0,.3,.2,out _,out _,out _) && !SmokeBreakPoseMath.Elbow(double.NaN,.3,.2,out _,out _,out _),"invalid arm rig falls back without applying a pose");
         SmokeBreakMessages.Register();
         var channels = new[] { NetworkMessages.GetId<SmokeBreakRequest>(),NetworkMessages.GetId<SmokeBreakReply>(),
             NetworkMessages.GetId<CargoRequest>(),NetworkMessages.GetId<CargoReply>(),NetworkMessages.GetId<BoardRequestFrame>(),NetworkMessages.GetId<BoardReplyFrame>(),

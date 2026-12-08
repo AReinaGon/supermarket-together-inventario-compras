@@ -1,9 +1,10 @@
-﻿Inventario y compras 0.8.1 — validacion sin iniciar el juego
+﻿Inventario y compras 0.9.0 — validacion sin iniciar ni manejar la partida
 Compilacion Release: 0 errores, 0 advertencias.
-174269 comprobaciones de logica, recuperacion, mensajes, pedidos e historial correctas.
-Historial nativo real: solo lectura. 56 archivos originales de guardado sin cambios.
-38 metodos objetivo presentes; patron IL del limite de cajas del autoguardado verificado.
-Cronologia, entrada, controles libres, cooldown y codec de la pausa verificados.
-Se sustituyen los destinos fisicos por callbacks controlados en las pruebas.
-No se ejecutaron Unity, la navegacion ni el ciclo nativo de guardado/carga en esta entrega.
-Pendiente: PRUEBA-RAPIDA.txt, incluidas las comprobaciones en dos PCs.
+244809 comprobaciones automaticas con historial real en solo lectura.
+Incluye simulaciones de dos jugadores con rueda, Q, recogidas, vaciado y autoguardado;
+conservacion de unidades, ubicaciones estables y un unico propietario por caja.
+Verificados codec de huecos, exterior abierto/cubierto y limites de pose de brazo.
+37 metodos objetivo presentes; patron IL del limite de cajas del autoguardado verificado.
+La pausa anterior fue probada por el usuario junto a la entrada. El exterior ampliado,
+la nueva pose y los nuevos controles requieren la prueba de PRUEBA-RAPIDA.txt en Unity.
+La partida permanecia abierta durante la preparacion; no se ha cerrado ni modificado.

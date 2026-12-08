@@ -18,6 +18,16 @@ sobrescriben; debe quedar dentro de una carpeta de pruebas.
 ruta. Se usan las bibliotecas locales de Mirror y Newtonsoft del juego para probar
 la codificación real de los mensajes; no se redistribuyen esas bibliotecas.
 
+## Cobertura añadida en 0.9.0
+
+- Seis huecos fijos, rueda en ambos sentidos, hueco vacío seleccionable y Q FIFO
+  entre cajas; recogida, reposición y autoguardado conservan posiciones y unidades.
+- Dos jugadores alternando rueda, FIFO, recogidas, vaciado de cajas y guardado.
+- Codec de huecos: selección vacía, ubicaciones estables y rechazo de huecos inválidos.
+- Exterior sin distancia a la puerta, porches abiertos y límites del interior cubierto.
+- Cálculo de pose de brazo que conserva ambas longitudes, limita el alcance y
+  rechaza datos de un esqueleto no válido. La pose visual necesita prueba en Unity.
+
 ## Cobertura añadida en 0.8.0
 
 - Activación de la pausa solo con manos libres, junto a la entrada y sin guardados

@@ -20,6 +20,7 @@ static class Tests
         OfflineRegression.Run(Check);
         StoreTasksTests.Run(Check);
         SmokeBreakTests.Run(Check);
+        CargoSlotsTests.Run(Check);
         var p = P(stock: 20); p.IncomingUnits = 10;
         var row = One(p);
         Check(row.Coverage.HasValue && Math.Abs(row.Coverage.Value - 20.0 / 30) < 1e-9, "coverage excludes incoming");
@@ -222,7 +223,7 @@ static class Tests
         Check(reader.ReadUShort() == NetworkMessages.GetId<CargoRequest>(), "manual Mirror writer registers the correct request message id");
         var decodedRequest = Reader<CargoRequest>.read(reader);
         Check(decodedRequest.Action == 5 && decodedRequest.Sequence == 42 && decodedRequest.Revision == 8 && decodedRequest.Equipped == 1 && decodedRequest.Product == 12 && decodedRequest.Units == 18 && decodedRequest.Epoch == 3 && decodedRequest.Slot == 4 && decodedRequest.BoxNetId == 4000000000U && reader.Remaining == 0, "cargo pickup and selector requests round trip through actual game Mirror codec");
-        var wireReply = new CargoReply { Kind = 1, Sequence = 42, Revision = 9, HandChanged = true, Equipped = 1, Product = 8, Units = 25, Epoch = 3, Products = new[] { 12, 4 }, Quantities = new[] { 18, 0 }, Message = "Caja guardada · arroz y café" };
+        var wireReply = new CargoReply { Kind = 1, Sequence = 42, Revision = 9, HandChanged = true, Equipped = 1, Product = 8, Units = 25, Epoch = 3, Products = new[] { 12, 4 }, Quantities = new[] { 18, 0 }, ActiveSlot = 0, Slots = new[] { 1, 4 }, Message = "Caja guardada · arroz y café" };
         writer.Reset(); NetworkMessages.Pack(wireReply, writer); reader = new NetworkReader(writer.ToArraySegment());
         Check(reader.ReadUShort() == NetworkMessages.GetId<CargoReply>(), "request and reply have distinct registered wire ids");
         var decodedReply = Reader<CargoReply>.read(reader);

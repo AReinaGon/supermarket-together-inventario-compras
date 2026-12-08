@@ -21,8 +21,10 @@
     <Compile Include="..\src\InventoryPresentation.cs" Link="InventoryPresentation.cs" />
     <Compile Include="..\src\StoreTasks.cs" Link="StoreTasks.cs" />
     <Compile Include="..\src\SmokeBreakModel.cs" Link="SmokeBreakModel.cs" />
+    <Compile Include="..\src\SmokeBreakPoseMath.cs" Link="SmokeBreakPoseMath.cs" />
     <Compile Include="..\src\SmokeBreakMessages.cs" Link="SmokeBreakMessages.cs" />
     <Compile Include="SmokeBreakTests.cs" />
+    <Compile Include="CargoSlotsTests.cs" />
     <Compile Include="StoreTasksTests.cs" />
     <Compile Include="OfflineRegression.cs" />
     <Compile Include="Program.cs" />
