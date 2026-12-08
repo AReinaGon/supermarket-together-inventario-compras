@@ -19,6 +19,7 @@ static class Tests
     {
         OfflineRegression.Run(Check);
         StoreTasksTests.Run(Check);
+        SmokeBreakTests.Run(Check);
         var p = P(stock: 20); p.IncomingUnits = 10;
         var row = One(p);
         Check(row.Coverage.HasValue && Math.Abs(row.Coverage.Value - 20.0 / 30) < 1e-9, "coverage excludes incoming");

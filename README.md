@@ -1,13 +1,41 @@
-# Inventario y compras 0.7.0 · Supermarket Together
+# Inventario y compras 0.8.0 · Supermarket Together
 
-**[Descargar 0.7.0 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.7.0/InventarioCompras-0.7.0-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.7.0)
+**[Descargar 0.8.0 para Windows](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/download/v0.8.0/InventarioCompras-0.8.0-Windows.zip)** · [Página de la versión](https://github.com/AReinaGon/supermarket-together-inventario-compras/releases/tag/v0.8.0)
 
 Extrae el ZIP, guarda y cierra el juego y ejecuta **Instalar.cmd**. El anfitrión y
-los invitados deben instalar **0.7.0** y reiniciar. Windows x64, BepInEx 5.4.23.6,
+los invitados deben instalar **0.8.0** y reiniciar. Windows x64, BepInEx 5.4.23.6,
 build del juego 26817640. Esta entrega es para probar los cambios dentro del juego;
 se ha preparado sin arrancarlo.
 
-## Nuevo: Qué hago ahora
+## Nuevo: pausa en la puerta
+
+Sal a la puerta del supermercado y deja libre la mano. Abajo a la izquierda aparece
+la tecla para **fumarse un porro**. El mod busca una letra libre, empezando por **H**,
+sin ocupar los controles del juego ni la tecla del selector de cajas. Pulsa una vez
+para sacar el porro y encenderlo con un mechero. La animación sencilla muestra llama,
+punta encendida y tres caladas con humo durante unos 12 segundos.
+
+Pulsa otra vez para terminar. Se cancela al alejarte de la entrada, coger una caja o
+herramienta, entrar en un vehículo, abrir un menú o comenzar un guardado. Puedes
+seguir mirando y caminando. Las cajas guardadas en tu inventario se conservan;
+solo se necesita tener libre la mano activa. Hay una breve espera entre pausas.
+
+Los otros jugadores con 0.8.0 pueden ver el porro, el mechero y el humo. Usa objetos
+visuales propios, sin equipar objetos nativos ni mover huesos del personaje. Es un
+detalle cosmético: no cambia ventas, velocidad, dinero, inventarios ni estadísticas.
+No se guarda en la partida. Al terminar o desconectarte se retiran los objetos y
+las partículas. Se limita el número de partículas y no se crean cajas ni colisiones.
+
+En `BepInEx/config/antonio.supermarkettogether.inventariocompras.cfg`, sección
+`[Pausa]`: `Habilitada = true` activa la opción y `Tecla = None` deja elegir una letra
+libre automáticamente. El aviso muestra siempre la tecla efectiva. Si el anfitrión
+desactiva la pausa, se rechaza también para los invitados.
+
+La lógica y los mensajes se han probado sin ejecutar el juego. La animación,
+materiales y partículas necesitan comprobarse dentro de la partida; es una
+animación de objetos sencillos, preparada sin nuevos modelos ni texturas externas.
+
+## Qué hago ahora
 
 Abre **Qué hago ahora** en Inventario y compras para ver los seis primeros productos
 que puedes reponer con mercancía del almacén. Prioriza estantes vacíos, después los
@@ -128,7 +156,7 @@ pruebas propias, sin código ni DLL del juego. BepInEx se descarga desde su repo
 
 ## Validación
 
-Compilación con **0 errores y 0 advertencias**. **168.630 comprobaciones automáticas**
+Compilación con **0 errores y 0 advertencias**. **174.266 comprobaciones automáticas**
 de lógica y mensajes superadas, con secuencias reproducibles: propiedad de cajas,
 cantidades, cajas vacías, fallos de recogida, cargas antiguas, almacén lleno,
 recuperación parcial, guardados aplazados y concurrentes, mensajes antiguos,

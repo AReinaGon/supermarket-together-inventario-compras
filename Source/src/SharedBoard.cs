@@ -18,7 +18,7 @@ namespace InventarioCompras
         internal static SharedBoard Instance;
         internal static int InternalCartDepth;
         internal static bool Mirroring;
-        private const string Capability = "InventarioComprasBoard", Protocol = "1:0.7.0";
+        private const string Capability = "InventarioComprasBoard", Protocol = "1:0.8.0";
         private Plugin plugin;
         private GameBridge bridge;
         private NetworkConnection connection;

@@ -15,7 +15,7 @@ namespace InventarioCompras
     {
         internal static PlayerCargo Instance;
         private const string Capability = "InventarioComprasCargo";
-        private const string Protocol = "2:0.7.0";
+        private const string Protocol = "2:0.8.0";
         private readonly Dictionary<int, Peer> peers = new Dictionary<int, Peer>();
         private NetworkConnection clientConnection;
         private bool serverRegistered, clientReady, applying;

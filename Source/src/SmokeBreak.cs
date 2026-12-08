@@ -1,0 +1,207 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HutongGames.PlayMaker;
+using Mirror;
+using Rewired;
+using StarterAssets;
+using UnityEngine;
+
+namespace InventarioCompras
+{
+    [DefaultExecutionOrder(10000)]
+    public sealed class SmokeBreak : MonoBehaviour
+    {
+        private sealed class Peer
+        {
+            public NetworkConnectionToClient Connection;
+            public PlayerNetwork Player;
+            public SmokeBreakSequence Sequence;
+            public double NextAllowed;
+            public SmokeBreakReply LastReply;
+            public SmokeBreakReply? Active;
+        }
+        private readonly Dictionary<int, Peer> peers = new Dictionary<int, Peer>();
+        private readonly Dictionary<uint, SmokeBreakVisual> visuals = new Dictionary<uint, SmokeBreakVisual>();
+        private static readonly KeyCode[] Keys = { KeyCode.H, KeyCode.J, KeyCode.K, KeyCode.N, KeyCode.M, KeyCode.R, KeyCode.T, KeyCode.G, KeyCode.V, KeyCode.B, KeyCode.U, KeyCode.I, KeyCode.O, KeyCode.P, KeyCode.L, KeyCode.Y, KeyCode.F, KeyCode.C, KeyCode.X, KeyCode.Z, KeyCode.Q, KeyCode.E };
+        private NetworkConnection connection;
+        private int world, serverWorld, sequence;
+        private uint identity;
+        private bool registered, ready;
+        private string serverSession, session, notice;
+        private SmokeBreakRequest? pending;
+        private float nextHello, nextRetry, nextKeyAudit, nextAudit, noticeUntil, nextDoorSearch;
+        private double localNextAllowed;
+        private GameObject doors;
+        private KeyCode key;
+        private bool Supported => NetworkServer.active || SharedBoard.RemoteLinked;
+        private static PlayerNetwork FindPlayer(NetworkIdentity id) => id ? id.GetComponent<PlayerNetwork>() ?? id.GetComponentInChildren<PlayerNetwork>() : null;
+        private static PlayerNetwork LocalPlayer => FindPlayer(NetworkClient.localPlayer);
+        private static bool WorldReady => FirstPersonController.Instance && FirstPersonController.Instance.allowPlayerInput &&
+            !FsmVariables.GlobalVariables.GetFsmBool("InChat").Value && !FsmVariables.GlobalVariables.GetFsmBool("InOptions").Value;
+
+        private void Awake() { SmokeBreakMessages.Register(); }
+        private void Update()
+        {
+            if (NetworkServer.active && !registered)
+            { SmokeBreakMessages.Register(); NetworkServer.ReplaceHandler<SmokeBreakRequest>(OnRequest); registered = true; }
+            if (!NetworkServer.active && registered) { peers.Clear(); registered = false; }
+            int currentWorld = NetworkServer.active && GameData.Instance ? GameData.Instance.GetInstanceID() : 0;
+            if (serverWorld != currentWorld) { peers.Clear(); serverWorld = currentWorld; serverSession = Guid.NewGuid().ToString("N"); }
+            int clientWorld = GameData.Instance ? GameData.Instance.GetInstanceID() : 0;
+            uint playerId = NetworkClient.localPlayer ? NetworkClient.localPlayer.netId : 0;
+            if (!ReferenceEquals(connection, NetworkClient.connection) || identity != playerId || world != clientWorld)
+            {
+                ClearVisuals(); connection = NetworkClient.connection; identity = playerId; world = clientWorld;
+                ready = false; pending = null; session = null; sequence = 0; localNextAllowed = 0; nextHello = 0; doors = null; nextDoorSearch = 0;
+                if (connection != null) { SmokeBreakMessages.Register(); NetworkClient.ReplaceHandler<SmokeBreakReply>(OnReply); }
+            }
+            if (NetworkServer.active && Time.unscaledTime >= nextAudit)
+            {
+                nextAudit = Time.unscaledTime + .2f;
+                foreach (var pair in peers.ToArray())
+                {
+                    var peer = pair.Value;
+                    if (!NetworkServer.connections.ContainsKey(pair.Key) || !peer.Player)
+                    { Stop(peer); peers.Remove(pair.Key); continue; }
+                    var sync = peer.Player.GetComponent<PlayerSyncCharacter>();
+                    if (peer.Active.HasValue && (!Plugin.SmokeEnabled.Value || EmployeeCargo.Saving || peer.Player.equippedItem != 0 ||
+                        (sync && sync.inVehicle) || !NearDoor(peer.Player.transform.position) || NetworkTime.time - peer.Active.Value.StartedAt >= SmokeBreakRules.Duration)) Stop(peer);
+                }
+            }
+            var player = LocalPlayer;
+            if (!player || !GameData.Instance || !NetworkClient.ready) return;
+            AuditKey();
+            if (Supported && !ready && Time.unscaledTime >= nextHello)
+            { nextHello = Time.unscaledTime + 2; NetworkClient.Send(new SmokeBreakRequest { Action = 0 }); }
+            if (pending.HasValue && Time.unscaledTime >= nextRetry && Supported)
+            { nextRetry = Time.unscaledTime + 2; NetworkClient.Send(pending.Value); }
+            bool active = visuals.ContainsKey(identity);
+            bool canStay = Plugin.SmokeEnabled.Value && WorldReady && !FirstPersonController.Instance.isIndoors && !FirstPersonController.Instance.inVehicle &&
+                player.equippedItem == 0 && !PlayerCargo.BlockLocalInput && !PlayerCargo.SelectorOpen && !EmployeeCargo.Saving && NearDoor(player.transform.position);
+            if (active && !canStay) { Request(2); return; }
+            if (!WorldReady || key == KeyCode.None || !Input.GetKeyDown(key)) return;
+            if (active) { Request(2); return; }
+            if (!Plugin.SmokeEnabled.Value || !NearDoor(player.transform.position) || FirstPersonController.Instance.isIndoors) return;
+            var reason = SmokeBreakRules.Check(Plugin.SmokeEnabled.Value, !ready || pending.HasValue || PlayerCargo.BlockLocalInput || PlayerCargo.SelectorOpen || EmployeeCargo.Saving,
+                player.equippedItem == 0, true, FirstPersonController.Instance.inVehicle, NetworkTime.time, localNextAllowed);
+            if (reason != SmokeBreakReason.Ready) { Notice(SmokeBreakRules.Explain(reason)); return; }
+            Request(1);
+        }
+
+        private bool NearDoor(Vector3 position)
+        {
+            if (!doors && Time.unscaledTime >= nextDoorSearch) { nextDoorSearch = Time.unscaledTime + 2; doors = GameObject.Find("EntryDoors"); }
+            if (doors)
+                foreach (Transform door in doors.transform)
+                    if (door.gameObject.activeInHierarchy && SmokeBreakRules.NearDoor(position.x, position.y, position.z, door.position.x, door.position.y, door.position.z)) return true;
+            if (!doors && NPC_Manager.Instance && NPC_Manager.Instance.exitPoints)
+                foreach (Transform door in NPC_Manager.Instance.exitPoints)
+                    if (SmokeBreakRules.NearDoor(position.x, position.y, position.z, door.position.x, door.position.y, door.position.z)) return true;
+            return false;
+        }
+        private void AuditKey()
+        {
+            bool conflict = key != KeyCode.None && key == PlayerCargo.ActiveSelectorKey;
+            if (!ReInput.isReady || (Time.unscaledTime < nextKeyAudit && !conflict)) return;
+            nextKeyAudit = Time.unscaledTime + 1;
+            var used = new HashSet<KeyCode> { PlayerCargo.ActiveSelectorKey };
+            foreach (var player in ReInput.players.AllPlayers.Concat(new[] { ReInput.players.SystemPlayer }).Distinct())
+                foreach (var map in player.controllers.maps.GetAllMaps(ControllerType.Keyboard))
+                    foreach (var binding in map.ElementMaps) used.Add(binding.keyCode);
+            var requested = Plugin.SmokeKey.Value;
+            var selected = (KeyCode)SmokeBreakRules.SelectKey((int)requested,Keys.Select(candidate => (int)candidate).ToArray(),new HashSet<int>(used.Select(candidate => (int)candidate)));
+            if (key == selected) return;
+            key = selected; Plugin.Log.LogInfo("Pausa en la puerta: " + (key == KeyCode.None ? "sin tecla libre; revisa los controles" : key + " (libre y diferente del selector de cajas)"));
+        }
+        private void Request(byte action)
+        {
+            if (!ready || !Supported) return;
+            if (action == 2) RemoveVisual(identity);
+            pending = new SmokeBreakRequest { Action = action, Sequence = ++sequence, Session = session };
+            nextRetry = Time.unscaledTime + 2; NetworkClient.Send(pending.Value);
+        }
+        private void OnRequest(NetworkConnectionToClient client, SmokeBreakRequest request)
+        {
+            if (!NetworkServer.active || !GameData.Instance || request.Action > 2) return;
+            var player = FindPlayer(client.identity); if (!player) return;
+            if (!peers.TryGetValue(client.connectionId, out var peer) || peer.Player != player)
+            { if (peer != null) Stop(peer); peer = new Peer { Connection = client, Player = player, Sequence = new SmokeBreakSequence(serverSession) }; peers[client.connectionId] = peer; }
+            if (request.Action == 0)
+            {
+                client.Send(new SmokeBreakReply { Kind = 0, Session = serverSession });
+                foreach (var other in peers.Values) if (other.Active.HasValue) client.Send(other.Active.Value);
+                return;
+            }
+            var verdict = peer.Sequence.Accept(request.Session,request.Sequence);
+            if (verdict == SmokeSequenceResult.Reject) return;
+            if (verdict == SmokeSequenceResult.Replay) { client.Send(peer.LastReply); return; }
+            if (request.Action == 2) { Stop(peer, request.Sequence); return; }
+            var sync = player.GetComponent<PlayerSyncCharacter>();
+            var reason = SmokeBreakRules.Check(Plugin.SmokeEnabled.Value, EmployeeCargo.Saving || peer.Active.HasValue, player.equippedItem == 0,
+                NearDoor(player.transform.position), sync && sync.inVehicle, NetworkTime.time, peer.NextAllowed);
+            peer.LastReply = new SmokeBreakReply { Kind = 3, Sequence = request.Sequence, Player = client.identity.netId, Session = serverSession, Reason = reason };
+            if (reason != SmokeBreakReason.Ready) { client.Send(peer.LastReply); return; }
+            peer.NextAllowed = NetworkTime.time + SmokeBreakRules.Cooldown;
+            peer.LastReply.Kind = 1; peer.LastReply.StartedAt = NetworkTime.time; peer.Active = peer.LastReply;
+            Broadcast(peer.LastReply);
+        }
+        private void Stop(Peer peer, int requestSequence = 0)
+        {
+            uint actor = peer.Active?.Player ?? (peer.Player ? peer.Player.netId : 0);
+            var reply = new SmokeBreakReply { Kind = 2, Sequence = requestSequence > 0 ? requestSequence : peer.Sequence.Last, Player = actor, Session = serverSession };
+            peer.Active = null; peer.LastReply = reply; Broadcast(reply);
+        }
+        private void Broadcast(SmokeBreakReply reply)
+        {
+            foreach (var peer in peers.Values.ToArray())
+                if (NetworkServer.connections.ContainsKey(peer.Connection.connectionId)) peer.Connection.Send(reply);
+        }
+        private void OnReply(SmokeBreakReply reply)
+        {
+            if (reply.Kind == 0)
+            {
+                if (reply.Session != session) { ClearVisuals(); session = reply.Session; pending = null; }
+                ready = true; return;
+            }
+            if (!ready || reply.Session != session) return;
+            if (reply.Player == identity)
+            {
+                if (reply.Sequence < sequence) return;
+                if (pending.HasValue && reply.Sequence == pending.Value.Sequence) pending = null;
+                if (reply.Kind == 3) { Notice(SmokeBreakRules.Explain(reply.Reason)); return; }
+            }
+            if (reply.Kind == 2) { RemoveVisual(reply.Player); return; }
+            if (reply.Kind != 1 || NetworkTime.time - reply.StartedAt >= SmokeBreakRules.Duration || reply.StartedAt > NetworkTime.time + 2) return;
+            if (!Plugin.SmokeEnabled.Value || !NetworkClient.spawned.TryGetValue(reply.Player, out var id)) return;
+            var actor = FindPlayer(id); if (!actor) return;
+            if (visuals.TryGetValue(reply.Player, out var existing) && existing.StartedAt == reply.StartedAt) return;
+            RemoveVisual(reply.Player);
+            try { visuals[reply.Player] = new SmokeBreakVisual(actor, reply.StartedAt); }
+            catch (Exception ex) { Plugin.Log.LogWarning("No se pudo dibujar la pausa: " + ex.Message); if (reply.Player == identity) Notice("No se pudo mostrar la pausa. Revisa el registro del mod."); }
+            if (reply.Player == identity) localNextAllowed = reply.StartedAt + SmokeBreakRules.Cooldown;
+        }
+        private void LateUpdate()
+        {
+            if (!Plugin.SmokeEnabled.Value) { ClearVisuals(); return; }
+            foreach (var pair in visuals.ToArray())
+            {
+                try { if (!pair.Value.Tick()) RemoveVisual(pair.Key); }
+                catch (Exception ex) { RemoveVisual(pair.Key); Plugin.Log.LogWarning("Pausa visual retirada: " + ex.Message); }
+            }
+        }
+        private void Notice(string text) { notice = text; noticeUntil = Time.unscaledTime + 4; }
+        private void OnGUI()
+        {
+            var player = LocalPlayer;
+            if (!Plugin.SmokeEnabled.Value || !player || !GameData.Instance || !WorldReady || FirstPersonController.Instance.isIndoors || !NearDoor(player.transform.position)) return;
+            string text = Time.unscaledTime < noticeUntil ? notice : !ready ? "Pausa en la puerta: conectando…" :
+                key == KeyCode.None ? "Pausa: no hay tecla libre; revisa los controles." : visuals.ContainsKey(identity) ? key + ": terminar la pausa" :
+                key + ": fumarse un porro · manos libres";
+            GUI.Box(new Rect(18, Screen.height - 70, Math.Min(500, Screen.width - 36), 43), text);
+        }
+        private void RemoveVisual(uint id) { if (visuals.TryGetValue(id, out var visual)) { visual.Dispose(); visuals.Remove(id); } }
+        private void ClearVisuals() { foreach (var visual in visuals.Values) visual.Dispose(); visuals.Clear(); }
+        private void OnDestroy() { ClearVisuals(); peers.Clear(); }
+    }
+}

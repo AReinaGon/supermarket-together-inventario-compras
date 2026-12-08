@@ -15,6 +15,7 @@ namespace InventarioCompras
     {
         private readonly Queue<uint> pickupQueue = new Queue<uint>();
         private KeyCode selectorKey;
+        internal static KeyCode ActiveSelectorKey => Instance ? Instance.selectorKey : KeyCode.None;
         private float nextKeyAudit, keyPressedAt, nextAutoAdvance, nextPickupAttempt;
         private bool selectorOpen, keyPressed, readingOwnInput, cycleQueued, cycleBackwards;
         private int consumedFrame = -1, cancelledFrame = -1, hoveredSlot = -1;

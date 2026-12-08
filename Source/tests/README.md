@@ -18,6 +18,18 @@ sobrescriben; debe quedar dentro de una carpeta de pruebas.
 ruta. Se usan las bibliotecas locales de Mirror y Newtonsoft del juego para probar
 la codificación real de los mensajes; no se redistribuyen esas bibliotecas.
 
+## Cobertura añadida en 0.8.0
+
+- Activación de la pausa solo con manos libres, junto a la entrada y sin guardados
+  ni operaciones de inventario pendientes; rechazo en vehículos y durante el cooldown.
+- Cronología de encendido, tres caladas, humo y finalización a los 12 segundos.
+- Tecla automática sin ocupar controles nativos ni el selector de cajas.
+- Mensajes de inicio/final/rechazo con reloj compartido, codec Mirror real y rechazo
+  de solicitudes repetidas o pertenecientes a otra partida.
+
+La geometría, los materiales y las partículas requieren comprobarse dentro de Unity;
+estas pruebas no renderizan la animación ni sustituyen la prueba con dos PCs.
+
 ## Cobertura añadida en 0.7.0
 
 - Tareas de reposición que usan solo stock del almacén y capacidad etiquetada.
